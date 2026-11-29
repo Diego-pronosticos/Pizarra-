@@ -1,0 +1,54 @@
+name: Actualizar pronósticos
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'   # cada 3 horas (hora UTC)
+  workflow_dispatch:          # botón "Run workflow" para lanzarlo a mano
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - name: Caché de descargas de ESPN
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: espn-${{ github.run_id }}
+          restore-keys: espn-
+      - name: Descargar datos y calcular pronósticos
+        run: python build.py
+      - name: Preparar la web
+        run: |
+          mkdir -p site
+          cp index.html data.json logos-*.webp site/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

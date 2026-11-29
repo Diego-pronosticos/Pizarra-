@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""Descarga resultados y calendario de ESPN, ajusta ratings por equipo y genera data.json
+con todos los mercados de cada partido de los próximos días, más una prueba histórica (backtest).
+
+Uso:  python3 build.py            (escribe data.json junto a este archivo)
+"""
+import json, os, math, datetime as dt, urllib.request, concurrent.futures as cf, collections, re, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HERE, 'cache')
+BASE = 'https://site.api.espn.com/apis/site/v2/sports/'
+AHEAD = 7  # días hacia delante
+
+SOURCES = {
+    'futbol': dict(path='soccer/all', q='limit=1000', back=150, kind='soccer', label='Fútbol'),
+    'nfl':    dict(path='football/nfl', q='limit=1000', back=110, kind='pts', label='NFL', sport='nfl', minN=4),
+    'ncaaf':  dict(path='football/college-football', q='groups=80&limit=1000', back=110, kind='pts', label='NCAA Football', sport='nfl', minN=4, k=4.0),
+    'nba':    dict(path='basketball/nba', q='limit=1000', back=60, kind='pts', label='NBA', sport='nba', minN=5),
+    'ncaab':  dict(path='basketball/mens-college-basketball', q='groups=50&limit=1000', back=45, kind='pts', label='NCAA Basketball', sport='nba', minN=4, k=4.0),
+}
+
+TODAY = dt.datetime.now(dt.timezone.utc).date()
+
+ES = {'esp.1': 'LaLiga (España)', 'esp.2': 'LaLiga Hypermotion (España)', 'esp.copa_del_rey': 'Copa del Rey',
+      'eng.1': 'Premier League (Inglaterra)', 'eng.2': 'Championship (Inglaterra)', 'eng.fa': 'FA Cup', 'eng.league_cup': 'Carabao Cup',
+      'ita.1': 'Serie A (Italia)', 'ger.1': 'Bundesliga (Alemania)', 'fra.1': 'Ligue 1 (Francia)', 'por.1': 'Liga Portugal',
+      'ned.1': 'Eredivisie (Países Bajos)', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League',
+      'uefa.europa.conf': 'Conference League', 'mex.1': 'Liga MX (México)', 'arg.1': 'Liga Profesional (Argentina)',
+      'bra.1': 'Brasileirão Serie A', 'usa.1': 'MLS (EE. UU.)', 'conmebol.libertadores': 'Copa Libertadores',
+      'conmebol.sudamericana': 'Copa Sudamericana', 'col.1': 'Liga BetPlay (Colombia)', 'chi.1': 'Primera División (Chile)'}
+PRIORITY = ['uefa.champions', 'esp.1', 'eng.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'uefa.europa.conf', 'por.1', 'ned.1',
+            'mex.1', 'arg.1', 'bra.1', 'usa.1', 'conmebol.libertadores', 'conmebol.sudamericana', 'col.1', 'esp.2', 'eng.2']
+LEAGUES = {}
+
+
+def load_leagues():
+    try:
+        with urllib.request.urlopen(BASE.replace('/sports/', '/leagues/dropdown?sport=soccer&limit=1000'), timeout=40) as r:
+            for l in json.loads(r.read()).get('leagues', []):
+                LEAGUES[l['id']] = (ES.get(l.get('slug'), l.get('name')), l.get('slug', ''))
+    except Exception as e:  # noqa
+        print('  sin listado de ligas:', e, file=sys.stderr)
+
+
+def fetch(src, day):
+    key = src['path'].replace('/', '_')
+    os.makedirs(os.path.join(CACHE, key), exist_ok=True)
+    fn = os.path.join(CACHE, key, day.strftime('%Y%m%d') + '.json')
+    if os.path.exists(fn) and day < TODAY - dt.timedelta(days=2):
+        with open(fn) as f:
+            return json.load(f)
+    url = f"{BASE}{src['path']}/scoreboard?dates={day.strftime('%Y%m%d')}&{src['q']}"
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=40) as r:
+                data = json.loads(r.read())
+            with open(fn, 'w') as f:
+                json.dump(data, f)
+            return data
+        except Exception as e:  # noqa
+            time.sleep(1.5 * (attempt + 1))
+    print('  fallo', url, file=sys.stderr)
+    return {'events': []}
+
+
+def fetch_range(src):
+    days = [TODAY + dt.timedelta(days=i) for i in range(-src['back'], AHEAD + 1)]
+    out = []
+    with cf.ThreadPoolExecutor(8) as ex:
+        for d in ex.map(lambda d: fetch(src, d), days):
+            out.extend(d.get('events', []))
+    seen, uniq = set(), []
+    for e in out:
+        if e['id'] not in seen:
+            seen.add(e['id']); uniq.append(e)
+    return uniq
+
+
+def pdate(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def league_name(slug):
+    s = re.sub(r'^\d{4}(-\d{2,4})?-', '', slug or '')
+    s = s.replace('-', ' ').strip()
+    return s[:1].upper() + s[1:] if s else 'Otras competiciones'
+
+
+# ---------------------------------------------------------------- parseo
+def parse(e, kind):
+    c = e['competitions'][0]
+    st = e['status']['type']
+    comp = {x.get('homeAway'): x for x in c.get('competitors', [])}
+    h, a = comp.get('home'), comp.get('away')
+    if not h or not a:
+        return None
+    lid = re.search(r'l:(\d+)', e.get('uid', ''))
+    r = dict(id=e['id'], t=pdate(e['date']), h=h['team']['id'], a=a['team']['id'],
+             hn=h['team'].get('displayName') or h['team'].get('name'),
+             an=a['team'].get('displayName') or a['team'].get('name'),
+             neutral=bool(c.get('neutralSite')), state=st.get('state'), name=st.get('name', ''),
+             lid=lid.group(1) if lid else '0')
+    for side, x in (('h', h), ('a', a)):
+        tm = x['team']
+        r[side + 'c'] = tm.get('color') or ''
+        r[side + 'c2'] = tm.get('alternateColor') or ''
+        r[side + 's'] = (tm.get('abbreviation') or tm.get('shortDisplayName') or '')[:4]
+        r[side + 'l'] = tm.get('logo') or ''
+    r['lg'] = LEAGUES.get(r['lid'], (league_name(e.get('season', {}).get('slug')), ''))[0]
+    if st.get('completed'):
+        try:
+            r['x'] = {'g': (int(h.get('score')), int(a.get('score')))}
+        except (TypeError, ValueError):
+            return None
+        if kind == 'soccer':
+            if any(k in r['name'] for k in ('AET', 'PEN', 'OT', 'ABANDON')):
+                r['skip'] = True  # prórroga o penaltis: no entrena el modelo
+            sh = {s['name']: s.get('displayValue') for s in h.get('statistics', [])}
+            sa = {s['name']: s.get('displayValue') for s in a.get('statistics', [])}
+            def num(d, k):
+                try: return float(d.get(k))
+                except (TypeError, ValueError): return None
+            ch, ca = num(sh, 'wonCorners'), num(sa, 'wonCorners')
+            th, ta = num(sh, 'totalShots'), num(sa, 'totalShots')
+            if None not in (ch, ca, th, ta) and (ch + ca + th + ta) > 0:
+                r['x']['c'] = (ch, ca)
+                if num(sh, 'shotsOnTarget') is not None and num(sa, 'shotsOnTarget') is not None:
+                    r['x']['s'] = (num(sh, 'shotsOnTarget'), num(sa, 'shotsOnTarget'))
+                if num(sh, 'foulsCommitted') is not None and num(sa, 'foulsCommitted') is not None and num(sh, 'foulsCommitted') + num(sa, 'foulsCommitted') > 0:
+                    r['x']['f'] = (num(sh, 'foulsCommitted'), num(sa, 'foulsCommitted'))
+            det = c.get('details') or []
+            if det:
+                kh = sum(1 for d in det if (d.get('yellowCard') or d.get('redCard')) and d.get('team', {}).get('id') == r['h'])
+                ka = sum(1 for d in det if (d.get('yellowCard') or d.get('redCard')) and d.get('team', {}).get('id') == r['a'])
+                r['x']['k'] = (kh, ka)
+                sc = []
+                for d in det:
+                    if d.get('scoringPlay') and not d.get('ownGoal') and not d.get('shootout'):
+                        ath = d.get('athletesInvolved') or []
+                        if ath:
+                            sc.append((ath[0].get('displayName'), d.get('team', {}).get('id')))
+                r['scorers'] = sc
+    return r
+
+
+# ---------------------------------------------------------------- modelos
+def weight(t, ref, half=75.0):
+    age = (ref - t).total_seconds() / 86400
+    return 0.5 ** (age / half)
+
+
+def fit_mult(rows, stat, ref, k=3.0, iters=30):
+    """Modelo multiplicativo (tipo Poisson): mu_home = baseH * A_h * D_a ; mu_away = baseA * A_a * D_h"""
+    M = [(r['h'], r['a'], r['x'][stat][0], r['x'][stat][1], weight(r['t'], ref), r['neutral'])
+         for r in rows if stat in r.get('x', {}) and not r.get('skip') and r['t'] < ref]
+    if not M:
+        return None
+    A, D, n = collections.defaultdict(lambda: 1.0), collections.defaultdict(lambda: 1.0), collections.Counter()
+    for h, a, *_ in M:
+        n[h] += 1; n[a] += 1
+    tot = sum(w * (xh + xa) for h, a, xh, xa, w, _ in M) / (2 * sum(w for *_, w, _ in M))
+    bH = bA = tot
+    for _ in range(iters):
+        nh = sum(w * xh for h, a, xh, xa, w, nt in M if not nt); dh = sum(w * A[h] * D[a] for h, a, xh, xa, w, nt in M if not nt)
+        na = sum(w * xa for h, a, xh, xa, w, nt in M if not nt); da = sum(w * A[a] * D[h] for h, a, xh, xa, w, nt in M if not nt)
+        bH, bA = nh / dh, na / da
+        bN = (bH + bA) / 2
+        num = collections.defaultdict(float); den = collections.defaultdict(float)
+        for h, a, xh, xa, w, nt in M:
+            eh, ea = (bN, bN) if nt else (bH, bA)
+            num[h] += w * xh; den[h] += w * eh * D[a]
+            num[a] += w * xa; den[a] += w * ea * D[h]
+        for t in num:
+            A[t] = (num[t] + k * tot) / (den[t] + k * tot)
+        num = collections.defaultdict(float); den = collections.defaultdict(float)
+        for h, a, xh, xa, w, nt in M:
+            eh, ea = (bN, bN) if nt else (bH, bA)
+            num[a] += w * xh; den[a] += w * eh * A[h]
+            num[h] += w * xa; den[h] += w * ea * A[a]
+        for t in num:
+            D[t] = (num[t] + k * tot) / (den[t] + k * tot)
+    m = dict(A=dict(A), D=dict(D), n=dict(n), bH=bH, bA=bA)
+    # sobredispersión (binomial negativa): Var = mu + mu^2 / r
+    s1 = s2 = t1 = t2 = 0.0
+    dr = dp = 0.0
+    for h, a, xh, xa, w, nt in M:
+        mh, ma = predict_mult(m, h, a, nt)
+        s1 += (xh - mh) ** 2 - mh + (xa - ma) ** 2 - ma; s2 += mh * mh + ma * ma
+        mt = mh + ma; t1 += (xh + xa - mt) ** 2 - mt; t2 += mt * mt
+        if stat == 'g':
+            dr += 1 if xh == xa else 0
+            dp += sum(pois(i, mh) * pois(i, ma) for i in range(11))
+    infl = 1.5 if stat in ('c', 's') else 1.0
+    m['inv_r'] = infl * max(s1 / s2, 0.002) if s2 else 0.002
+    m['inv_rt'] = infl * max(t1 / t2, 0.002) if t2 else 0.002
+    if stat == 'g':
+        m['draw'] = min(max(dr / dp, 0.9), 1.3) if dp else 1.0
+    return m
+
+
+def predict_mult(m, h, a, neutral):
+    bN = (m['bH'] + m['bA']) / 2
+    bh, ba = (bN, bN) if neutral else (m['bH'], m['bA'])
+    return bh * m['A'].get(h, 1) * m['D'].get(a, 1), ba * m['A'].get(a, 1) * m['D'].get(h, 1)
+
+
+def fit_add(rows, ref, k=2.0, iters=40):
+    """Modelo aditivo de puntos: pts_h = mu + hfa/2 + O_h - D_a"""
+    M = [(r['h'], r['a'], r['x']['g'][0], r['x']['g'][1], weight(r['t'], ref, 45), r['neutral'])
+         for r in rows if 'x' in r and r['t'] < ref]
+    if not M:
+        return None
+    W = sum(m[4] for m in M)
+    mu = sum(w * (xh + xa) for _, _, xh, xa, w, _ in M) / (2 * W)
+    O, D, n = collections.defaultdict(float), collections.defaultdict(float), collections.Counter()
+    for h, a, *_ in M:
+        n[h] += 1; n[a] += 1
+    hfa = 0.0
+    for _ in range(iters):
+        sn = sum(w * ((xh - xa) - (O[h] - D[a] - O[a] + D[h])) for h, a, xh, xa, w, nt in M if not nt)
+        sd = sum(w for *_, w, nt in M if not nt)
+        hfa = sn / sd if sd else 0
+        mu = sum(w * (xh + xa - (O[h] - D[a] + O[a] - D[h])) for h, a, xh, xa, w, nt in M) / (2 * W)
+        num = collections.defaultdict(float); den = collections.defaultdict(float)
+        for h, a, xh, xa, w, nt in M:
+            ha = 0 if nt else hfa / 2
+            num[h] += w * (xh - mu - ha + D[a]); den[h] += w
+            num[a] += w * (xa - mu + ha + D[h]); den[a] += w
+        for t in num:
+            O[t] = num[t] / (den[t] + k)
+        num = collections.defaultdict(float); den = collections.defaultdict(float)
+        for h, a, xh, xa, w, nt in M:
+            ha = 0 if nt else hfa / 2
+            num[a] += w * (mu + ha + O[h] - xh); den[a] += w
+            num[h] += w * (mu - ha + O[a] - xa); den[h] += w
+        for t in num:
+            D[t] = num[t] / (den[t] + k)
+    m = dict(O=dict(O), D=dict(D), n=dict(n), mu=mu, hfa=hfa)
+    rm = rt = rp = ww = 0.0
+    for h, a, xh, xa, w, nt in M:
+        ph, pa = predict_add(m, h, a, nt)
+        rm += w * ((xh - xa) - (ph - pa)) ** 2; rt += w * ((xh + xa) - (ph + pa)) ** 2
+        rp += w * ((xh - ph) ** 2 + (xa - pa) ** 2) / 2; ww += w
+    infl = 1.15  # el error dentro de la muestra subestima el error real (comprobado en el backtest)
+    m['sdm'], m['sdt'], m['sdp'] = infl * math.sqrt(rm / ww), infl * math.sqrt(rt / ww), infl * math.sqrt(rp / ww)
+    return m
+
+
+def predict_add(m, h, a, neutral):
+    ha = 0 if neutral else m['hfa'] / 2
+    return (m['mu'] + ha + m['O'].get(h, 0) - m['D'].get(a, 0), m['mu'] - ha + m['O'].get(a, 0) - m['D'].get(h, 0))
+
+
+# ---------------------------------------------------------------- distribuciones
+def pois(k, l):
+    return math.exp(-l + k * math.log(l) - math.lgamma(k + 1)) if l > 0 else (1.0 if k == 0 else 0.0)
+
+
+def nb_cdf(kmax, mu, inv_r):
+    if inv_r < 0.003:
+        return sum(pois(i, mu) for i in range(int(kmax) + 1))
+    r = 1 / inv_r; p = r / (r + mu); s = 0.0
+    for i in range(int(kmax) + 1):
+        s += math.exp(math.lgamma(i + r) - math.lgamma(r) - math.lgamma(i + 1) + r * math.log(p) + i * math.log(1 - p))
+    return min(s, 1.0)
+
+
+def phi(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def ou(out, fam, line_set, cdf):
+    for L in line_set:
+        pu = cdf(math.floor(L))
+        out.append([fam, 'O', L, 1 - pu]); out.append([fam, 'U', L, pu])
+
+
+def halves(lo, hi):
+    return [x + 0.5 for x in range(int(lo), int(hi))]
+
+
+# ---------------------------------------------------------------- mercados
+def soccer_markets(models, h, a, neutral, minN=5):
+    mg = models['g']
+    if not mg or mg['n'].get(h, 0) < minN or mg['n'].get(a, 0) < minN:
+        return None
+    lh, la = predict_mult(mg, h, a, neutral)
+    N = 10
+    P = [[pois(i, lh) * pois(j, la) * (mg['draw'] if i == j else 1) for j in range(N + 1)] for i in range(N + 1)]
+    z = sum(map(sum, P)); P = [[x / z for x in row] for row in P]
+    pH = sum(P[i][j] for i in range(N + 1) for j in range(N + 1) if i > j)
+    pD = sum(P[i][i] for i in range(N + 1)); pA = 1 - pH - pD
+    out = [['res', 'H', None, pH], ['res', 'D', None, pD], ['res', 'A', None, pA],
+           ['dc', '1X', None, pH + pD], ['dc', 'X2', None, pA + pD], ['dc', '12', None, pH + pA],
+           ['dnb', 'H', None, pH / (pH + pA)], ['dnb', 'A', None, pA / (pH + pA)]]
+    tot = collections.defaultdict(float); gh = collections.defaultdict(float); ga = collections.defaultdict(float)
+    for i in range(N + 1):
+        for j in range(N + 1):
+            tot[i + j] += P[i][j]; gh[i] += P[i][j]; ga[j] += P[i][j]
+    cum = lambda d: (lambda k: sum(v for x, v in d.items() if x <= k))
+    ou(out, 'g', halves(0, 6), cum(tot)); ou(out, 'gh', halves(0, 4), cum(gh)); ou(out, 'ga', halves(0, 4), cum(ga))
+    btts = sum(P[i][j] for i in range(1, N + 1) for j in range(1, N + 1))
+    out += [['btts', 'Y', None, btts], ['btts', 'N', None, 1 - btts]]
+    proj = {'g': [lh, la]}
+    spec = {'c': (halves(4, 15), halves(1, 9)), 'k': (halves(0, 8), halves(0, 5)),
+            's': (halves(3, 14), halves(1, 8)), 'f': (halves(14, 34), halves(6, 19))}
+    for st, (tl, il) in spec.items():
+        m = models.get(st)
+        if not m or m['n'].get(h, 0) < minN or m['n'].get(a, 0) < minN:
+            continue
+        mh, ma = predict_mult(m, h, a, neutral)
+        proj[st] = [mh, ma]
+        ou(out, st, tl, lambda k, mu=mh + ma, r=m['inv_rt']: nb_cdf(k, mu, r))
+        ou(out, st + 'h', il, lambda k, mu=mh, r=m['inv_r']: nb_cdf(k, mu, r))
+        ou(out, st + 'a', il, lambda k, mu=ma, r=m['inv_r']: nb_cdf(k, mu, r))
+    pl = []
+    for side, tid, lam in (('h', h, lh), ('a', a, la)):
+        sh = models['scorers'].get(tid, {})
+        tg = models['teamgoals'].get(tid, 0)
+        if tg <= 0:
+            continue
+        for name, g in sorted(sh.items(), key=lambda x: -x[1])[:4]:
+            if g < 1.5:
+                continue
+            p = 1 - math.exp(-lam * g / tg)
+            out.append(['sc', side, name, p])
+    return out, proj
+
+
+def pts_markets(m, h, a, neutral, minN):
+    if not m or m['n'].get(h, 0) < minN or m['n'].get(a, 0) < minN:
+        return None
+    ph, pa = predict_add(m, h, a, neutral)
+    mg, T = ph - pa, ph + pa
+    pH = phi(mg / m['sdm'])
+    out = [['ml', 'H', None, pH], ['ml', 'A', None, 1 - pH]]
+    c = round(mg)
+    for L in [x + 0.5 for x in range(c - 25, c + 25)]:
+        p = 1 - phi((L - mg) / m['sdm'])   # local gana por más de L
+        out.append(['sp', 'H', L, p]); out.append(['sp', 'A', -L, 1 - p])
+    for fam, mu, sd in (('t', T, m['sdt']), ('th', ph, m['sdp']), ('ta', pa, m['sdp'])):
+        c = round(mu)
+        for L in [x + 0.5 for x in range(c - 30, c + 30)]:
+            pu = phi((L - mu) / sd)
+            out.append([fam, 'O', L, 1 - pu]); out.append([fam, 'U', L, pu])
+    return out, {'pts': [ph, pa]}
+
+
+def soccer_models(rows, ref):
+    models = {st: fit_mult(rows, st, ref) for st in ('g', 'c', 'k', 's', 'f')}
+    sc = collections.defaultdict(lambda: collections.defaultdict(float)); tg = collections.defaultdict(float)
+    for r in rows:
+        if 'x' not in r or r['t'] >= ref or (ref - r['t']).days > 120 or 'scorers' not in r:
+            continue
+        w = weight(r['t'], ref, 60)
+        tg[r['h']] += w * r['x']['g'][0]; tg[r['a']] += w * r['x']['g'][1]
+        for name, tid in r['scorers']:
+            if name and tid in (r['h'], r['a']):
+                sc[tid][name] += w
+    models['scorers'] = sc; models['teamgoals'] = tg
+    return models
+
+
+# ---------------------------------------------------------------- selección y liquidación
+# niveles de riesgo (rango de probabilidad) + umbrales mínimos para el modo personalizado
+TIERS = [(0.85, 1.0), (0.70, 0.85), (0.55, 0.70), (0.40, 0.55), (0.25, 0.40)]
+RANGES = TIERS + [(t / 100, 1.0) for t in range(20, 100, 5)]
+rkey = lambda lo, hi: f'{lo:.2f}-{hi:.2f}'
+
+
+def picks(markets, lo, hi=1.0):
+    """Por cada mercado/lado, la línea más exigente cuya probabilidad cae en [lo, hi)."""
+    best = {}
+    for fam, side, line, p in markets:
+        if p < lo or (hi < 1.0 and p >= hi):
+            continue
+        key = (fam, side) if isinstance(line, (int, float)) and fam != 'sc' else (fam, side, line)
+        if key not in best or p < best[key][3]:
+            best[key] = [fam, side, line, p]
+    return list(best.values())
+
+
+def settle(fam, side, line, r):
+    x = r.get('x', {})
+    base = fam[:-1] if fam[-1] in 'ha' and fam not in ('dnb',) and len(fam) == 2 else fam
+    if fam in ('res', 'dc', 'dnb', 'btts', 'ml', 'sp'):
+        gh, ga = x['g']
+        if fam == 'res': return {'H': gh > ga, 'D': gh == ga, 'A': gh < ga}[side]
+        if fam == 'dc': return {'1X': gh >= ga, 'X2': gh <= ga, '12': gh != ga}[side]
+        if fam == 'dnb': return None if gh == ga else (gh > ga) == (side == 'H')
+        if fam == 'btts': return (gh > 0 and ga > 0) == (side == 'Y')
+        if fam == 'ml': return (gh > ga) == (side == 'H')
+        if fam == 'sp': return (gh - ga > line) if side == 'H' else (ga - gh > line)
+    if fam == 'sc':
+        return any(n == line and t == (r['h'] if side == 'h' else r['a']) for n, t in r.get('scorers', []))
+    stat = {'g': 'g', 'c': 'c', 'k': 'k', 's': 's', 'f': 'f', 't': 'g'}.get(base, base)
+    if stat not in x:
+        return None
+    vh, va = x[stat]
+    v = vh + va if len(fam) == 1 else (vh if fam[-1] == 'h' else va)
+    return v > line if side == 'O' else v < line
+
+
+GROUP = {'res': 'Resultado', 'dc': 'Resultado', 'dnb': 'Resultado', 'ml': 'Ganador', 'sp': 'Hándicap',
+         'g': 'Goles', 'gh': 'Goles', 'ga': 'Goles', 'btts': 'Goles', 'c': 'Córners', 'ch': 'Córners', 'ca': 'Córners',
+         'k': 'Tarjetas', 'kh': 'Tarjetas', 'ka': 'Tarjetas', 's': 'Tiros a puerta', 'sh': 'Tiros a puerta', 'sa': 'Tiros a puerta',
+         'f': 'Faltas', 'fh': 'Faltas', 'fa': 'Faltas', 'sc': 'Goleadores', 't': 'Puntos totales', 'th': 'Puntos por equipo', 'ta': 'Puntos por equipo'}
+
+
+def backtest(rows, kind, src, weeks=4):
+    res = {rkey(lo, hi): collections.defaultdict(lambda: [0, 0, 0.0]) for lo, hi in RANGES}
+    start = dt.datetime.combine(TODAY, dt.time(), dt.timezone.utc) - dt.timedelta(days=7 * weeks)
+    for wk in range(weeks):
+        ref = start + dt.timedelta(days=7 * wk)
+        end = ref + dt.timedelta(days=7)
+        block = [r for r in rows if 'x' in r and not r.get('skip') and ref <= r['t'] < end]
+        if kind == 'soccer':
+            models = soccer_models(rows, ref)
+            mk = lambda r: soccer_markets(models, r['h'], r['a'], r['neutral'])
+        else:
+            m = fit_add(rows, ref, src.get('k', 2.0))
+            mk = lambda r: pts_markets(m, r['h'], r['a'], r['neutral'], src['minN'])
+        for r in block:
+            got = mk(r)
+            if not got:
+                continue
+            for lo, hi in RANGES:
+                for fam, side, line, p in picks(got[0], lo, hi):
+                    ok = settle(fam, side, line, r)
+                    if ok is None:
+                        continue
+                    c = res[rkey(lo, hi)][GROUP[fam]]
+                    c[0] += 1; c[1] += int(ok); c[2] += p
+        print(f'    semana {wk + 1}/{weeks}: {len(block)} partidos', file=sys.stderr)
+    return {t: {g: [n, h, round(sp, 2)] for g, (n, h, sp) in v.items()} for t, v in res.items()}
+
+
+def compact(markets):
+    return [[f, s, l, round(p, 3)] for f, s, l, p in markets if 0.2 <= p <= 0.995]
+
+
+# ---------------------------------------------------------------- escudos
+TABS = {'futbol': ['futbol'], 'americano': ['nfl', 'ncaaf'], 'baloncesto': ['nba', 'ncaab']}
+CELL = 80
+
+
+def fetch_logo(url):
+    import hashlib
+    os.makedirs(os.path.join(CACHE, 'logos'), exist_ok=True)
+    fn = os.path.join(CACHE, 'logos', hashlib.md5(url.encode()).hexdigest() + '.png')
+    if os.path.exists(fn):
+        return fn if os.path.getsize(fn) > 0 else None
+    m = re.match(r'https://a\.espncdn\.com(/i/.+\.png)$', url)
+    src = f'https://a.espncdn.com/combiner/i?img={m.group(1)}&h={CELL * 2}&w={CELL * 2}' if m else url
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(src, timeout=30) as r:
+                data = r.read()
+            with open(fn, 'wb') as f:
+                f.write(data)
+            return fn
+        except Exception:  # noqa
+            time.sleep(1 + attempt)
+    open(fn, 'wb').close()
+    return None
+
+
+def build_sprites(out):
+    """Junta los escudos de cada pestaña en una sola imagen (sprite) y guarda el índice de cada equipo."""
+    from PIL import Image
+    out['sprites'] = {}
+    for tab, keys in TABS.items():
+        fx = [f for k in keys for f in out['sports'].get(k, {}).get('fixtures', [])]
+        urls = sorted({u for f in fx for u in f.get('lo', []) if u})
+        with cf.ThreadPoolExecutor(16) as ex:
+            files = dict(zip(urls, ex.map(fetch_logo, urls)))
+        imgs = []
+        for u in urls:
+            try:
+                im = Image.open(files[u]).convert('RGBA') if files[u] else None
+            except Exception:  # noqa
+                im = None
+            if im is not None:
+                bbox = im.getbbox()
+                if bbox:
+                    im = im.crop(bbox)
+                im.thumbnail((CELL - 4, CELL - 4), Image.LANCZOS)
+                imgs.append((u, im))
+        idx = {u: i for i, (u, _) in enumerate(imgs)}
+        for f in fx:
+            f['li'] = [idx.get(u, -1) for u in f.pop('lo', ['', ''])]
+        if not imgs:
+            continue
+        cols = min(40, len(imgs)); rows = (len(imgs) + cols - 1) // cols
+        sheet = Image.new('RGBA', (cols * CELL, rows * CELL), (0, 0, 0, 0))
+        for i, (_, im) in enumerate(imgs):
+            x, y = (i % cols) * CELL + (CELL - im.width) // 2, (i // cols) * CELL + (CELL - im.height) // 2
+            sheet.paste(im, (x, y), im)
+        name = f'logos-{tab}.webp'
+        sheet.save(os.path.join(HERE, name), 'WEBP', quality=82, method=6)
+        out['sprites'][tab] = {'file': name, 'cols': cols, 'rows': rows, 'n': len(imgs)}
+        print(f'  escudos {tab}: {len(imgs)}/{len(urls)} · {os.path.getsize(os.path.join(HERE, name)) // 1024} KB', file=sys.stderr)
+
+
+def main():
+    out = {'generated': dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'), 'source': 'ESPN (site.api.espn.com)',
+           'ahead': AHEAD, 'sports': {}}
+    now = dt.datetime.now(dt.timezone.utc)
+    load_leagues()
+    for key, src in SOURCES.items():
+        print(f'[{key}] descargando…', file=sys.stderr)
+        evs = fetch_range(src)
+        rows = [r for r in (parse(e, src['kind']) for e in evs) if r]
+        done = [r for r in rows if 'x' in r]
+        upcoming = [r for r in rows if r['state'] == 'pre' and r['t'] >= now - dt.timedelta(hours=3)]
+        print(f'  {len(done)} jugados, {len(upcoming)} próximos', file=sys.stderr)
+        if src['kind'] == 'soccer':
+            models = soccer_models(rows, now)
+            mk = lambda r: soccer_markets(models, r['h'], r['a'], r['neutral'])
+        else:
+            m = fit_add(rows, now, src.get('k', 2.0))
+            mk = lambda r: pts_markets(m, r['h'], r['a'], r['neutral'], src['minN'])
+        fx, skipped = [], 0
+        for r in sorted(upcoming, key=lambda r: r['t']):
+            got = mk(r)
+            if not got:
+                skipped += 1
+                continue
+            mk_, proj = got
+            fx.append({'id': r['id'], 't': r['t'].isoformat().replace('+00:00', 'Z'), 'lg': r['lg'], 'lid': r['lid'],
+                       'h': r['hn'], 'a': r['an'], 'n': r['neutral'],
+                       'col': [r['hc'], r['hc2'], r['ac'], r['ac2']], 'ab': [r['hs'], r['as']], 'lo': [r['hl'], r['al']],
+                       'pr': (PRIORITY.index(LEAGUES.get(r['lid'], ('', ''))[1]) if LEAGUES.get(r['lid'], ('', ''))[1] in PRIORITY else 99),
+                       'p': {k: [round(v[0], 2), round(v[1], 2)] for k, v in proj.items()}, 'm': compact(mk_)})
+        print(f'  {len(fx)} con pronóstico, {skipped} sin datos suficientes. Backtest…', file=sys.stderr)
+        bt = backtest(rows, src['kind'], src)
+        out['sports'][key] = {'label': src['label'], 'group': src.get('sport', 'futbol'), 'fixtures': fx,
+                              'skipped': skipped, 'trained': len(done), 'backtest': bt}
+    build_sprites(out)
+    with open(os.path.join(HERE, 'data.json'), 'w') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    print('data.json', os.path.getsize(os.path.join(HERE, 'data.json')) // 1024, 'KB', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
