@@ -10,6 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 BASE = 'https://site.api.espn.com/apis/site/v2/sports/'
 AHEAD = 7  # días hacia delante
+VENUE = os.environ.get('VENUE', '0') == '1'   # local/visitante por separado: probado, no mejora (se deja apagado)
+XGP = os.environ.get('XGP', '1') == '1'       # goles esperados aproximados con los tiros
+ONLY = os.environ.get('ONLY', '')             # p. ej. ONLY=futbol para pruebas
 
 SOURCES = {
     'futbol': dict(path='soccer/all', q='limit=1000', back=150, kind='soccer', label='Fútbol'),
@@ -124,6 +127,7 @@ def parse(e, kind):
             th, ta = num(sh, 'totalShots'), num(sa, 'totalShots')
             if None not in (ch, ca, th, ta) and (ch + ca + th + ta) > 0:
                 r['x']['c'] = (ch, ca)
+                r['x']['sh'] = (th, ta)
                 if num(sh, 'shotsOnTarget') is not None and num(sa, 'shotsOnTarget') is not None:
                     r['x']['s'] = (num(sh, 'shotsOnTarget'), num(sa, 'shotsOnTarget'))
                 if num(sh, 'foulsCommitted') is not None and num(sa, 'foulsCommitted') is not None and num(sh, 'foulsCommitted') + num(sa, 'foulsCommitted') > 0:
@@ -144,7 +148,11 @@ def parse(e, kind):
 
 
 # ---------------------------------------------------------------- modelos
-def weight(t, ref, half=75.0):
+HALF = float(os.environ.get("HALF", "120"))  # memoria del modelo en días (probado: 120 mejor que 40 o 75)
+
+
+def weight(t, ref, half=None):
+    half = half or HALF
     age = (ref - t).total_seconds() / 86400
     return 0.5 ** (age / half)
 
@@ -180,6 +188,18 @@ def fit_mult(rows, stat, ref, k=3.0, iters=30):
         for t in num:
             D[t] = (num[t] + k * tot) / (den[t] + k * tot)
     m = dict(A=dict(A), D=dict(D), n=dict(n), bH=bH, bA=bA)
+    if VENUE:
+        # cuánto rinde cada equipo de local y de visitante respecto a su nivel general (con contracción)
+        acc = {key: (collections.defaultdict(float), collections.defaultdict(float)) for key in ('HA', 'HD', 'AA', 'AD')}
+        for h, a, xh, xa, w, nt in M:
+            if nt:
+                continue
+            mh, ma = predict_mult(m, h, a, nt)
+            for key, t, x, mu in (('HA', h, xh, mh), ('AD', a, xh, mh), ('AA', a, xa, ma), ('HD', h, xa, ma)):
+                acc[key][0][t] += w * x; acc[key][1][t] += w * mu
+        kv = float(os.environ.get("KV", "25")) * tot
+        for key, (nu, de) in acc.items():
+            m[key] = {t: (nu[t] + kv) / (de[t] + kv) for t in nu}
     # sobredispersión (binomial negativa): Var = mu + mu^2 / r
     s1 = s2 = t1 = t2 = 0.0
     dr = dp = 0.0
@@ -201,7 +221,12 @@ def fit_mult(rows, stat, ref, k=3.0, iters=30):
 def predict_mult(m, h, a, neutral):
     bN = (m['bH'] + m['bA']) / 2
     bh, ba = (bN, bN) if neutral else (m['bH'], m['bA'])
-    return bh * m['A'].get(h, 1) * m['D'].get(a, 1), ba * m['A'].get(a, 1) * m['D'].get(h, 1)
+    mh = bh * m['A'].get(h, 1) * m['D'].get(a, 1)
+    ma = ba * m['A'].get(a, 1) * m['D'].get(h, 1)
+    if not neutral and 'HA' in m:
+        mh *= m['HA'].get(h, 1) * m['AD'].get(a, 1)
+        ma *= m['AA'].get(a, 1) * m['HD'].get(h, 1)
+    return mh, ma
 
 
 def fit_add(rows, ref, k=2.0, iters=40):
@@ -346,8 +371,50 @@ def pts_markets(m, h, a, neutral, minN):
     return out, {'pts': [ph, pa]}
 
 
+def xg_proxy(rows, ref):
+    """Ajusta goles ≈ a·tiros a puerta + b·tiros fuera y guarda en x['gb'] la mezcla 50/50 con los goles reales."""
+    sxx = sxy = syy = sx1 = sy1 = 0.0
+    for r in rows:
+        x = r.get('x', {})
+        if r['t'] >= ref or 's' not in x or 'sh' not in x:
+            continue
+        for i in (0, 1):
+            on, off, g = x['s'][i], max(x['sh'][i] - x['s'][i], 0), x['g'][i]
+            sxx += on * on; sxy += on * off; syy += off * off; sx1 += on * g; sy1 += off * g
+    det = sxx * syy - sxy * sxy
+    a, b = ((sx1 * syy - sy1 * sxy) / det, (sy1 * sxx - sx1 * sxy) / det) if det else (0.3, 0.03)
+    for r in rows:
+        x = r.get('x')
+        if not x or 'g' not in x:
+            continue
+        if 's' in x and 'sh' in x:
+            px = [a * x['s'][i] + b * max(x['sh'][i] - x['s'][i], 0) for i in (0, 1)]
+            x['gb'] = (0.5 * x['g'][0] + 0.5 * px[0], 0.5 * x['g'][1] + 0.5 * px[1])
+        else:
+            x['gb'] = x['g']
+    return a, b
+
+
+def draw_factor(m, rows, ref):
+    dr = dp = 0.0
+    for r in rows:
+        if 'x' not in r or r.get('skip') or r['t'] >= ref or (ref - r['t']).days > 150:
+            continue
+        mh, ma = predict_mult(m, r['h'], r['a'], r['neutral'])
+        dr += 1 if r['x']['g'][0] == r['x']['g'][1] else 0
+        dp += sum(pois(i, mh) * pois(i, ma) for i in range(11))
+    return min(max(dr / dp, 0.9), 1.3) if dp else 1.0
+
+
 def soccer_models(rows, ref):
-    models = {st: fit_mult(rows, st, ref) for st in ('g', 'c', 'k', 's', 'f')}
+    models = {st: fit_mult(rows, st, ref) for st in ('c', 'k', 's', 'f')}
+    if XGP:
+        xg_proxy(rows, ref)
+        models['g'] = fit_mult(rows, 'gb', ref)
+        if models['g']:
+            models['g']['draw'] = draw_factor(models['g'], rows, ref)
+    else:
+        models['g'] = fit_mult(rows, 'g', ref)
     sc = collections.defaultdict(lambda: collections.defaultdict(float)); tg = collections.defaultdict(float)
     for r in rows:
         if 'x' not in r or r['t'] >= ref or (ref - r['t']).days > 120 or 'scorers' not in r:
@@ -363,8 +430,9 @@ def soccer_models(rows, ref):
 
 # ---------------------------------------------------------------- selección y liquidación
 # niveles de riesgo (rango de probabilidad) + umbrales mínimos para el modo personalizado
-TIERS = [(0.85, 1.0), (0.70, 0.85), (0.55, 0.70), (0.40, 0.55), (0.25, 0.40)]
-RANGES = TIERS + [(t / 100, 1.0) for t in range(20, 100, 5)]
+PROFILES = [(0.75, 1.0), (0.55, 0.75), (0.25, 0.55)]            # segura · media · arriesgada
+BANDS = [(0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 0.9), (0.9, 1.0)]  # calibración: lo que dice el modelo vs lo que salió
+RANGES = PROFILES + BANDS + [(t / 100, 1.0) for t in range(20, 100, 5)]
 rkey = lambda lo, hi: f'{lo:.2f}-{hi:.2f}'
 
 
@@ -409,6 +477,7 @@ GROUP = {'res': 'Resultado', 'dc': 'Resultado', 'dnb': 'Resultado', 'ml': 'Ganad
 
 def backtest(rows, kind, src, weeks=4):
     res = {rkey(lo, hi): collections.defaultdict(lambda: [0, 0, 0.0]) for lo, hi in RANGES}
+    ll = [0.0, 0]  # log-loss del resultado (1X2 o ganador): cuanto más bajo, mejor
     start = dt.datetime.combine(TODAY, dt.time(), dt.timezone.utc) - dt.timedelta(days=7 * weeks)
     for wk in range(weeks):
         ref = start + dt.timedelta(days=7 * wk)
@@ -424,6 +493,14 @@ def backtest(rows, kind, src, weeks=4):
             got = mk(r)
             if not got:
                 continue
+            gh, ga = r['x']['g']
+            if kind == 'soccer':
+                side = 'H' if gh > ga else 'A' if gh < ga else 'D'
+                pr = next((p for f, s_, l, p in got[0] if f == 'res' and s_ == side), None)
+            else:
+                pr = next((p for f, s_, l, p in got[0] if f == 'ml' and s_ == ('H' if gh > ga else 'A')), None) if gh != ga else None
+            if pr:
+                ll[0] += -math.log(max(pr, 1e-6)); ll[1] += 1
             for lo, hi in RANGES:
                 for fam, side, line, p in picks(got[0], lo, hi):
                     ok = settle(fam, side, line, r)
@@ -432,6 +509,7 @@ def backtest(rows, kind, src, weeks=4):
                     c = res[rkey(lo, hi)][GROUP[fam]]
                     c[0] += 1; c[1] += int(ok); c[2] += p
         print(f'    semana {wk + 1}/{weeks}: {len(block)} partidos', file=sys.stderr)
+    print(f'    LOGLOSS {kind}: {ll[0] / max(ll[1], 1):.4f} en {ll[1]} partidos (VENUE={VENUE} XGP={XGP})', file=sys.stderr)
     return {t: {g: [n, h, round(sp, 2)] for g, (n, h, sp) in v.items()} for t, v in res.items()}
 
 
@@ -508,6 +586,8 @@ def main():
     now = dt.datetime.now(dt.timezone.utc)
     load_leagues()
     for key, src in SOURCES.items():
+        if ONLY and key != ONLY:
+            continue
         print(f'[{key}] descargando…', file=sys.stderr)
         evs = fetch_range(src)
         rows = [r for r in (parse(e, src['kind']) for e in evs) if r]
