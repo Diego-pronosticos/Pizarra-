@@ -15,25 +15,25 @@
   ],
   "icons": [
     {
-      "src": "icons/app3d-192.png",
+      "src": "icons/pz2-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/app3d-512.png",
+      "src": "icons/pz2-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/app3d-maskable-192.png",
+      "src": "icons/pz2-maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/app3d-maskable-512.png",
+      "src": "icons/pz2-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -45,7 +45,7 @@
       "url": "./#futbol",
       "icons": [
         {
-          "src": "icons/app3d-192.png",
+          "src": "icons/pz2-192.png",
           "sizes": "192x192"
         }
       ]
@@ -55,7 +55,7 @@
       "url": "./#baloncesto",
       "icons": [
         {
-          "src": "icons/app3d-192.png",
+          "src": "icons/pz2-192.png",
           "sizes": "192x192"
         }
       ]
@@ -65,7 +65,7 @@
       "url": "./#americano",
       "icons": [
         {
-          "src": "icons/app3d-192.png",
+          "src": "icons/pz2-192.png",
           "sizes": "192x192"
         }
       ]

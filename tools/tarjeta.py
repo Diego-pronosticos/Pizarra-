@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 URL = 'https://diego-pronosticos.github.io/Pizarra-/'
-ICON = os.path.join(ROOT, 'icons', 'app3d-512.png')
+ICON = os.path.join(ROOT, 'icons', 'pz2-512.png')
 
 
 def font(size, bold=True):

@@ -149,17 +149,17 @@ def background(S, rounded):
 def make(size, maskable=False, solid=False):
     S = size * 3
     img = background(S, rounded=not (maskable or solid))
-    zone = 0.60 if maskable else 0.80
+    zone = 0.56 if maskable else 0.74
     cell = S * zone / 2
     off = (S - S * zone) / 2
-    bs = int(cell * 1.08)                     # tamaño de cada balón (se solapan un poco)
+    bs = int(cell * 0.80)                     # tamaño de cada balón: deja aire entre ellos y con los bordes
     pos = {'soccer': (0, 0), 'basket': (1, 0), 'football': (0, 1), 'tennis': (1, 1)}
     makers = {'soccer': soccer, 'basket': basketball, 'football': football, 'tennis': tennis}
     order = ['tennis', 'football', 'basket', 'soccer']   # el de fútbol queda delante
     for name in order:
         b = makers[name](bs)
         gx, gy = pos[name]
-        cx = off + cell * (gx + 0.5); cy = off + cell * (gy + 0.5) - S * 0.01
+        cx = off + cell * (gx + 0.5); cy = off + cell * (gy + 0.5)
         sh, pad = drop_shadow(b, max(2, int(S * 0.018)), (int(S * 0.012), int(S * 0.022)))
         img.alpha_composite(sh, (int(cx - bs / 2 - pad), int(cy - bs / 2 - pad)))
         img.alpha_composite(b, (int(cx - bs / 2), int(cy - bs / 2)))
@@ -172,7 +172,7 @@ def make(size, maskable=False, solid=False):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for s in (192, 512):
-        make(s).save(os.path.join(OUT, f'app3d-{s}.png'))
-        make(s, maskable=True).save(os.path.join(OUT, f'app3d-maskable-{s}.png'))
-    make(180, solid=True).save(os.path.join(OUT, 'app3d-apple-180.png'))
+        make(s).save(os.path.join(OUT, f'pz2-{s}.png'))
+        make(s, maskable=True).save(os.path.join(OUT, f'pz2-maskable-{s}.png'))
+    make(180, solid=True).save(os.path.join(OUT, 'pz2-apple-180.png'))
     print('iconos 3D generados en', os.path.normpath(OUT))
