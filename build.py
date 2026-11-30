@@ -9,7 +9,7 @@ import json, os, math, datetime as dt, urllib.request, concurrent.futures as cf,
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 BASE = 'https://site.api.espn.com/apis/site/v2/sports/'
-AHEAD = 7  # días hacia delante
+AHEAD = 14  # días hacia delante
 VENUE = os.environ.get('VENUE', '0') == '1'   # local/visitante por separado: probado, no mejora (se deja apagado)
 XGP = os.environ.get('XGP', '1') == '1'       # goles esperados aproximados con los tiros
 ONLY = os.environ.get('ONLY', '')             # p. ej. ONLY=futbol para pruebas
