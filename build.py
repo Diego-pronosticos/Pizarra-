@@ -600,6 +600,14 @@ def main():
         else:
             m = fit_add(rows, now, src.get('k', 2.0))
             mk = lambda r: pts_markets(m, r['h'], r['a'], r['neutral'], src['minN'])
+        # historial de cada equipo, del más reciente al más antiguo: forma reciente y cara a cara
+        hist = collections.defaultdict(list)
+        for r in sorted(done, key=lambda r: r['t'], reverse=True):
+            gh, ga = r['x']['g']
+            hist[r['h']].append((r['t'], r['a'], r['an'], gh, ga, 'L'))
+            hist[r['a']].append((r['t'], r['h'], r['hn'], ga, gh, 'V'))
+        form = lambda tid: [[t.strftime('%Y-%m-%d'), on, gf, gc, v] for t, oid, on, gf, gc, v in hist.get(tid, [])[:5]]
+        h2h = lambda hid, aid: [[t.strftime('%Y-%m-%d'), v, gf, gc] for t, oid, on, gf, gc, v in hist.get(hid, []) if oid == aid][:5]
         fx, skipped = [], 0
         for r in sorted(upcoming, key=lambda r: r['t']):
             got = mk(r)
@@ -611,6 +619,7 @@ def main():
                        'h': r['hn'], 'a': r['an'], 'n': r['neutral'],
                        'col': [r['hc'], r['hc2'], r['ac'], r['ac2']], 'ab': [r['hs'], r['as']], 'lo': [r['hl'], r['al']],
                        'pr': (PRIORITY.index(LEAGUES.get(r['lid'], ('', ''))[1]) if LEAGUES.get(r['lid'], ('', ''))[1] in PRIORITY else 99),
+                       'fm': [form(r['h']), form(r['a'])], 'hh': h2h(r['h'], r['a']),
                        'p': {k: [round(v[0], 2), round(v[1], 2)] for k, v in proj.items()}, 'm': compact(mk_)})
         print(f'  {len(fx)} con pronóstico, {skipped} sin datos suficientes. Backtest…', file=sys.stderr)
         bt = backtest(rows, src['kind'], src)

@@ -553,6 +553,27 @@ main .wrap{padding-bottom:110px}
 .pwa-note.ios{background:color-mix(in srgb,var(--brand2) 10%,var(--surface));border-color:color-mix(in srgb,var(--brand2) 40%,var(--line))}
 .pwa-note .shr{display:inline-block;font-weight:900;color:var(--brand2)}
 @media (display-mode: standalone){.brand .eyebrow{margin-top:4px}}
+.dclose{white-space:nowrap;flex:none}
+.dsec small.fhint{font-family:var(--f-body);font-style:normal;text-transform:none;letter-spacing:0;font-weight:500;font-size:.74rem;color:var(--muted);margin-left:6px}
+.form{display:flex;flex-direction:column;gap:6px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.fnm{font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchips{display:flex;gap:4px}
+.fchip{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-family:var(--f-display);font-weight:900;font-style:italic;font-size:.85rem;color:#fff}
+.fchip.sm{width:20px;height:20px;font-size:.72rem;flex:none}
+.fchip.w{background:var(--good)}.fchip.d{background:var(--draw);color:var(--ink)}.fchip.l{background:var(--bad)}
+.fsum{font-size:.76rem;font-weight:700;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fnone{font-size:.84rem;color:var(--muted);margin:0}
+details.flist summary{font-size:.82rem}
+.fcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+@media (max-width:480px){.fcols{grid-template-columns:1fr}}
+.fcols b{font-size:.84rem;display:block;margin-bottom:4px}
+.fres{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;font-size:.8rem;padding:3px 0;border-bottom:1px solid var(--line)}
+.fres small{color:var(--muted);white-space:nowrap}
+.h2h{display:flex;flex-direction:column;gap:6px}
+.hrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:.86rem}
+.hrow small{color:var(--muted);white-space:nowrap}.hrow b{font-family:var(--f-display);font-style:italic;font-size:1.05rem}
+.hw{font-size:.74rem;font-weight:800;color:var(--muted);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -890,6 +911,7 @@ function renderDetail(){
     <div class="bar" aria-hidden="true"><span style="width:${ph*100}%;background:${C.hb}"></span>${soc?`<span style="width:${pd*100}%;background:var(--draw)"></span>`:''}<span style="width:${pa*100}%;background:${C.ab}"></span></div>
     <div class="dsec">Lo que se espera</div>
     <div class="proj">${stats.map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+    ${formHTML(f,soc)}
     <div class="picks"><div class="ptitle">Selecciones ${rangeTxt()}</div>${best?row(best,true):''}${pk.length?pk.filter(x=>x!==best).slice(0,MAX).map(x=>row(x)).join(''):`<div class="none">Ningún mercado de este partido cae en ${rangeTxt()}. Prueba con otro tipo de apuesta.</div>`}
       ${rest>0?`<div class="extra" hidden>${pk.filter(x=>x!==best).slice(MAX).map(x=>row(x)).join('')}</div><button class="more" data-more>+ Ver ${rest} selecciones más</button>`:''}</div>
     <div class="dsec">Todos los mercados</div>
@@ -898,6 +920,24 @@ function renderDetail(){
   </div></article>`;
   if(!WIDE.matches)el.classList.add('open');
   paintLive();
+}
+function formHTML(f,soc){
+  if(!f.fm)return '';
+  const res=(gf,gc)=>gf>gc?['V','w']:gf<gc?['D','l']:['E','d'];
+  const dt=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('es-ES',{day:'numeric',month:'short'})};
+  const row=(team,list)=>{
+    if(!list||!list.length)return `<div class="frow"><span class="fnm">${esc(team)}</span><span class="fnone">Sin partidos recientes</span></div>`;
+    const pts=list.reduce((a,[,,gf,gc])=>a+(gf>gc?3:gf===gc?1:0),0),gfT=list.reduce((a,x)=>a+x[2],0),gcT=list.reduce((a,x)=>a+x[3],0);
+    return `<div class="frow"><span class="fnm">${esc(team)}</span><span class="fchips">${list.slice().reverse().map(([d,opp,gf,gc,v])=>{const [l,c]=res(gf,gc);return `<span class="fchip ${c}" title="${esc(dt(d))} · ${v==='L'?'en casa':'fuera'} vs ${esc(opp)} · ${gf}-${gc}">${soc?l:(c==='w'?'G':'P')}</span>`}).join('')}</span>
+      <span class="fsum">${soc?`${pts} pts · `:''}${gfT}-${gcT}</span></div>`};
+  const hh=f.hh||[];
+  return `<div class="dsec">Forma reciente <small class="fhint">últimos ${Math.max((f.fm[0]||[]).length,(f.fm[1]||[]).length)||5} · el más reciente a la derecha</small></div>
+    <div class="form">${row(f.h,f.fm[0])}${row(f.a,f.fm[1])}</div>
+    <details class="flist"><summary>Ver resultados</summary><div class="fcols">${[[f.h,f.fm[0]],[f.a,f.fm[1]]].map(([t,l])=>`<div><b>${esc(t)}</b>${(l||[]).map(([d,opp,gf,gc,v])=>{const [x,c]=res(gf,gc);return `<div class="fres"><span class="fchip ${c} sm">${soc?x:(c==='w'?'G':'P')}</span><span>${gf}-${gc} ${v==='L'?'vs':'en'} ${esc(opp)}</span><small>${esc(dt(d))}</small></div>`}).join('')||'<p class="fnone">—</p>'}</div>`).join('')}</div></details>
+    <div class="dsec">Cara a cara</div>
+    ${hh.length?`<div class="h2h">${hh.map(([d,v,gf,gc])=>{const home=v==='L',hs=home?gf:gc,as_=home?gc:gf;const wh=gf>gc?f.h:gf<gc?f.a:null;
+      return `<div class="hrow"><small>${esc(dt(d))}</small><span class="${home?'':'swap'}">${esc(home?f.h:f.a)} <b>${hs}-${as_}</b> ${esc(home?f.a:f.h)}</span><span class="hw">${wh?'Ganó '+esc(wh):'Empate'}</span></div>`}).join('')}</div>`
+      :`<p class="fnone">No se han enfrentado en los últimos meses.</p>`}`;
 }
 function marketTable(f){
   const [lo,hi]=range(),by=new Map();
