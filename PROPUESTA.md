@@ -49,9 +49,10 @@ Medida: *log-loss* del resultado 1X2. Cuanto más bajo, mejor.
 | 80–90 % | 83 % | 37.373 |
 | 90–100 % | 92 % | 65.112 |
 
-## Función principal: «Arma tu combo y mira tu probabilidad real»
+## Función principal: «Mi combo» (arma tu combo y mira tu probabilidad real)
 
-- Pulsa **+** en las selecciones de cada partido para añadirlas, o usa **«★ Sugerir combo para mi perfil»**.
+- La sección **«Mi combo»** está en la página, encima de las competiciones, y también en el botón flotante. Pulsa **+** en las selecciones de cada partido para añadirlas, o usa **«★ Sugerir combo para mi perfil»**. Al quitar o añadir elecciones, todo se recalcula al instante.
+- Resumen: «Tu combo de 8 elecciones: probabilidad real 5,8 %. De cada 100 veces, sale unas 6. Cuota justa: 17,2. Perfil: arriesgada.»
 - La app multiplica las probabilidades: esa es la **probabilidad real de ganarlo todo junto**, que muestra en palabras («De cada 100 veces, sale unas 3»), junto con el perfil del combo y su cuota justa.
 - Escribe **lo que apuestas** y **lo que te pagan en total** (por ejemplo, $98,40 → $1.443). La app compara y da el veredicto: **tiene valor / sin valor**, la pérdida o ganancia media a la larga y si encaja con tu perfil.
 - Si dos selecciones son del mismo partido, avisa de que están relacionadas y la probabilidad puede ser algo distinta.

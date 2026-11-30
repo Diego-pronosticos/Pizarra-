@@ -502,6 +502,19 @@ details.manual summary{font-size:.84rem}
 details.manual[open]{display:flex;flex-direction:column;gap:8px}
 @media (max-width:600px){.slip{left:0;right:0;bottom:0;width:100%;max-height:88vh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}.slipfab{bottom:max(12px,env(safe-area-inset-bottom,0px))}}
 main .wrap{padding-bottom:110px}
+.combosec{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-radius:16px;padding:16px 18px;background:linear-gradient(120deg,color-mix(in srgb,var(--brand1) 9%,transparent),color-mix(in srgb,var(--brand2) 7%,transparent) 60%,transparent),var(--surface);border:1px solid color-mix(in srgb,var(--brand2) 35%,var(--line));box-shadow:var(--shadow)}
+.combosec h2{font-family:var(--f-display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:1.4rem;margin:0 0 4px;line-height:1}
+.cs-main{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.cs-main p{margin:0;color:var(--muted);font-size:.9rem;max-width:75ch}
+.cs-main p.cs-sent{color:var(--ink);font-size:1rem;font-weight:600}
+.cs-legs{display:flex;flex-wrap:wrap;gap:6px}
+.cs-leg{font-size:.76rem;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:2px 9px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-leg b{color:var(--brand2)}
+.cs-v{font-size:.84rem;font-weight:800}.cs-v.ok{color:var(--good)}.cs-v.no{color:var(--bad)}
+.cs-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cs-big{font-family:var(--f-display);font-weight:900;font-style:italic;font-size:2.6rem;line-height:1}
+.combosec .chip2,.realp .chip2{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff;border-radius:99px;padding:2px 10px}
+.realp .sent{font-size:.84rem;font-weight:600;color:var(--ink);margin-top:4px}
 </style>
 </head>
 <body>
@@ -562,6 +575,7 @@ main .wrap{padding-bottom:110px}
     <div class="chips" id="chips"></div>
   </div>
   <div class="summary" id="summary"></div>
+  <section class="combosec" id="combosec" aria-label="Mi combo"></section>
   <div class="board" id="board">
     <nav class="leagues" id="leagues" aria-label="Competiciones"></nav>
     <section class="mlist" id="list" aria-label="Partidos"></section>
@@ -869,7 +883,7 @@ function route(){
   $('deco').innerHTML=`<use href="#i-${tab}"/>`;
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.s===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   UI.groups=new Set();UI.comp='';UI.shown=60;UI.sel=null;closeMatch();relCache.clear();
-  if(DATA){if(tab!=='tenis')buildFilters();render();if(typeof pollLive==='function')pollLive()}
+  if(DATA){if(tab!=='tenis')buildFilters();render();if(typeof paintSlip==='function')paintSlip();if(typeof pollLive==='function')pollLive()}
 }
 document.addEventListener('input',e=>{
   if(e.target.id==='thr'){UI.thr=+e.target.value/100;$('thrv').textContent=e.target.value+'%';try{localStorage.setItem('pizarra-thr',UI.thr)}catch(_){}buildTiers();render()}
@@ -919,7 +933,11 @@ function toggleLeg(k,fa,s,L){
   saveSlip();paintSlip();
   document.querySelectorAll('[data-add]').forEach(b=>{const [kk,a,b2,c]=JSON.parse(b.dataset.add);const on=SLIP.some(x=>x.id===legKey(kk,a,b2,c));b.setAttribute('aria-pressed',on);b.textContent=on?'✓':'+';b.title=on?'Quitar del combo':'Añadir a mi combo'});
 }
-function profileOf(P){return P>=.75?['Segura','--t1']:P>=.55?['Media','--t2']:P>=.25?['Arriesgada','--t5']:['Muy arriesgada','--t5']}
+function profileOf(P){return P>=.75?['Segura','--t1']:P>=.55?['Media','--t2']:['Arriesgada','--t5']}
+const pctP=P=>(P<.1?fmt(P*100,1):fmt(P*100,0))+'%';
+const fairF=P=>{const f=1/P;return f>=10?fmt(f,1):fmt(f,2)};
+const outOf100=P=>P*100<.5?'menos de 1':String(Math.round(P*100));
+function comboSentence(n,P){const [prof]=profileOf(P);return `Tu combo de ${n} ${n===1?'elección':'elecciones'}: probabilidad real ${pctP(P)}. De cada 100 veces, sale unas ${outOf100(P)}. Cuota justa: ${fairF(P)}. Perfil: ${prof.toLowerCase()}.`}
 const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(/\$/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return isFinite(x)?x:NaN};
 const money=x=>'$'+x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function slipCalc(){
@@ -933,7 +951,8 @@ function paintSlip(){
   const fab=$('slipfab'),el=$('slip');
   const {legs,P,corr}=slipCalc();
   fab.hidden=false;
-  fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${P>=.1?pct(P):fmt(P*100)+'%'}</span>`:`<span class="ic">🧾</span><span>Arma tu combo</span>`;
+  fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
+  paintComboSec(legs,P,corr);
   if(!UI.slipOpen){el.hidden=true;return}
   el.hidden=false;
   const [prof,pc]=profileOf(P),stake=num(SLIPIN.stake),pay=num(SLIPIN.pay);
@@ -943,31 +962,44 @@ function paintSlip(){
     const offered=pay/stake,implied=stake/pay,need=fair*(1+UI.cushion),ev=P*pay-stake,ok=offered>=need;
     const fits=(UI.tier==='per')?P>=UI.thr:(()=>{const t=TIERS.find(x=>x.id===UI.tier);return P>=t.lo&&P<(t.hi>=1?1.01:t.hi)})();
     verdict=`<div class="verdict ${ok?'ok':'no'}"><b>${ok?'✓ Tiene valor':'✗ Sin valor'}</b>
-      <span>Te pagan una cuota de <b>${fmt(offered,2)}</b>: tu casa le da una probabilidad del <b>${fmt(implied*100)}%</b>. La probabilidad real es del <b>${P>=.1?fmt(P*100):fmt(P*100,1)}%</b>.</span>
-      <span>${ok?`Paga más que la cuota justa (${fmt(fair,2)}) con el colchón del ${Math.round(UI.cushion*100)}%.`:`Para que tuviera valor, por ${money(stake)} deberían pagarte al menos <b>${money(stake*need)}</b>.`}</span>
+      <span>Probabilidad que implica el pago: ${money(stake)} ÷ ${money(pay)} = <b>${pctP(implied)}</b>. Probabilidad real del modelo: <b>${pctP(P)}</b>.</span>
+      <span>${ok?`La probabilidad real supera a la del pago con el colchón del ${Math.round(UI.cushion*100)}% (hacía falta al menos ${pctP(implied*(1+UI.cushion))}).`:`Con el colchón del ${Math.round(UI.cushion*100)}%, la probabilidad real debería ser al menos <b>${pctP(Math.min(1,implied*(1+UI.cushion)))}</b>. Para que tuviera valor, por ${money(stake)} deberían pagarte al menos <b>${money(stake*need)}</b>.`}</span>
       <span>A la larga, de cada ${money(stake)} que apuestes así recuperarías unos <b>${money(Math.max(0,P*pay))}</b> (${ev>=0?'ganancia':'pérdida'} media de ${money(Math.abs(ev))}).</span>
       <span>${fits?`Encaja con tu perfil <b>${esc((TIERS.find(t=>t.id===UI.tier)||{}).name||'')}</b>.`:`<b>No encaja</b> con tu perfil ${esc((TIERS.find(t=>t.id===UI.tier)||{}).name||'')}: este combo es <b>${prof.toLowerCase()}</b>.`}</span></div>`;
   }
   el.innerHTML=`<div class="slip-in">
-    <div class="sh"><h2>Arma tu combo</h2><button type="button" class="dclose" data-slipclose>✕</button></div>
+    <div class="sh"><h2>Mi combo</h2><button type="button" class="dclose" data-slipclose>✕</button></div>
     ${legs.length?`<ol class="legs">${legs.map((l,i)=>`<li><span class="lp" style="--p:${Math.round(l.p*100)}">${Math.round(l.p*100)}%</span><span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':''}</small></span><button type="button" class="lx" data-rmleg="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ol>`
       :`<p class="hint">Pulsa <b>+</b> en las selecciones de cada partido para añadirlas, o usa «Sugerir combo para mi perfil».</p>`}
     <div class="sugg"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button>${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
     ${legs.length?`<div class="realp" style="--pc:var(${pc})">
       <span class="lbl">Tu probabilidad real de ganar</span>
-      <b>${P>=.1?fmt(P*100,0):fmt(P*100,1)}%</b>
-      <span>De cada 100 veces, sale unas <b>${P*100>=1?Math.round(P*100):'menos de 1'}</b>.</span>
-      <span class="chip2">${prof}</span><span>Cuota justa del combo: <b>${fmt(fair,2)}</b></span>
+      <b>${pctP(P)}</b>
+      <span>De cada 100 veces, sale unas <b>${outOf100(P)}</b>.</span>
+      <span class="chip2">${prof}</span><span>Cuota justa del combo: <b>${fairF(P)}</b></span>
+      <span class="sent">${esc(comboSentence(legs.length,P))}</span>
       ${corr?'<span class="warn2">Hay varias selecciones del mismo partido: están relacionadas y la probabilidad real puede ser algo distinta.</span>':''}
       <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.p*100)+'%').join(' × ')}.</span></div>
-    <div class="payrow"><label class="f" for="stake">Apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
-      <label class="f" for="pay">Te pagan en total ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
-    <div id="verdict">${verdict||'<p class="hint">Escribe lo que apuestas y lo que te pagaría tu casa (o Kalshi) para saber si tiene valor.</p>'}</div>`:''}
+    <div class="payrow"><label class="f" for="stake">Cuánto apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
+      <label class="f" for="pay">Pago máximo ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
+    <div id="verdict">${verdict||'<p class="hint">Opcional: escribe cuánto apuestas y el pago máximo de tu casa (o Kalshi) para saber si tiene valor.</p>'}</div>`:''}
     <details class="manual"><summary>Añadir una selección que no está en la app</summary>
       <div class="payrow"><label class="f" for="mdesc">Descripción<input type="text" id="mdesc" placeholder="Ej.: Más de 8,5 córners"></label>
       <label class="f" for="mprob">Probabilidad (%)<input type="text" inputmode="decimal" id="mprob" placeholder="70"></label></div>
       <button type="button" class="btn2" data-addmanual>Añadir</button><p class="hint">Usa tu propia estimación. La app no puede comprobarla.</p></details>
   </div>`;
+}
+function paintComboSec(legs,P,corr){
+  const el=$('combosec');if(!el)return;
+  if(tab==='tenis'||!DATA){el.hidden=true;return}el.hidden=false;
+  if(!legs.length){el.innerHTML=`<div class="cs-main"><h2>Mi combo</h2><p>Pulsa <b>+</b> en las selecciones de los partidos que quieras combinar y aquí verás tu <b>probabilidad real</b> de ganarlo todo junto, su cuota justa y si tiene valor.</p></div><div class="cs-act"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button></div>`;return}
+  const [prof,pc]=profileOf(P),stake=num(SLIPIN.stake),pay=num(SLIPIN.pay);
+  let v='';if(isFinite(stake)&&isFinite(pay)&&stake>0&&pay>stake){const ok=(pay/stake)>=(1/P)*(1+UI.cushion);v=`<span class="cs-v ${ok?'ok':'no'}">${ok?'✓ Tiene valor':'✗ Sin valor'} · pago implica ${pctP(stake/pay)}</span>`}
+  el.innerHTML=`<div class="cs-main" style="--pc:var(${pc})"><h2>Mi combo</h2>
+    <p class="cs-sent">${esc(comboSentence(legs.length,P))}</p>
+    <div class="cs-legs">${legs.slice(0,12).map(l=>`<span class="cs-leg"><b>${Math.round(l.p*100)}%</b> ${esc(l.label)}</span>`).join('')}${legs.length>12?`<span class="cs-leg">+${legs.length-12}</span>`:''}</div>
+    ${corr?'<p class="warn2">Hay varias selecciones del mismo partido: están relacionadas.</p>':''}${v}</div>
+    <div class="cs-act"><span class="cs-big" style="color:var(${pc})">${pctP(P)}</span><span class="chip2" style="background:var(${pc})">${prof}</span><button type="button" class="btn2" data-opencombo>Ver y editar</button></div>`;
 }
 function suggestCombo(){
   const t=TIERS.find(x=>x.id===UI.tier),floor=t.id==='per'?UI.thr:t.lo;
@@ -985,6 +1017,7 @@ document.addEventListener('click',e=>{
   const rm=e.target.closest('[data-rmleg]');if(rm){SLIP.splice(+rm.dataset.rmleg,1);saveSlip();paintSlip();if(UI.sel)renderDetail();return}
   if(e.target.closest('[data-clear]')){SLIP=[];saveSlip();paintSlip();if(UI.sel)renderDetail();return}
   if(e.target.closest('[data-suggest]')){suggestCombo();return}
+  if(e.target.closest('[data-opencombo]')){UI.slipOpen=true;paintSlip();return}
   if(e.target.closest('[data-addmanual]')){const d=$('mdesc').value.trim(),p=num($('mprob').value)/100;if(!d||!(p>0&&p<1))return;
     SLIP.push({id:'m'+Date.now(),manual:true,p,label:d,match:''});saveSlip();paintSlip();return}
 });
