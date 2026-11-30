@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pizarra de Pronósticos</title>
 <meta name="description" content="Pronósticos deportivos con datos reales: fútbol de todas las ligas, NFL y NBA. Probabilidades, córners, tarjetas, goles y marcadores en directo.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230FA958'/%3E%3Cpath d='M24 14l8 5.8-3 9.4H19l-3-9.4z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icons/app-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/app-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -564,7 +564,7 @@ main .wrap{padding-bottom:110px}
 </svg>
 
 <header class="hero">
-  <div class="topbtns"><button type="button" class="themebtn installbtn" id="installbtn" hidden>📲 Instalar app</button><button type="button" class="themebtn" id="themebtn" aria-label="Cambiar entre tema claro y oscuro"></button></div>
+  <div class="topbtns"><button type="button" class="themebtn installbtn" id="installbtn" hidden>📲 Instalar app</button><button type="button" class="themebtn" id="sharebtn">↗ Compartir</button><button type="button" class="themebtn" id="themebtn" aria-label="Cambiar entre tema claro y oscuro"></button></div>
   <svg class="deco" id="deco" aria-hidden="true"><use href="#i-futbol"/></svg>
   <div class="wrap">
     <div class="brand">
@@ -1189,6 +1189,12 @@ const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.sta
 let deferredInstall=null;
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(!STANDALONE)$('installbtn').hidden=false});
+$('sharebtn').addEventListener('click',async()=>{
+  const url='https://diego-pronosticos.github.io/Pizarra-/',text='Mira esta app de pronósticos: te dice la probabilidad real de cada apuesta y de tus combos. Ábrela y añádela a tu pantalla de inicio.';
+  if(navigator.share){try{await navigator.share({title:'Pizarra de Pronósticos',text,url})}catch(_){}return}
+  try{await navigator.clipboard.writeText(text+' '+url);$('sharebtn').textContent='✓ Enlace copiado';setTimeout(()=>{$('sharebtn').textContent='↗ Compartir'},2500)}
+  catch(_){$('sharebtn').textContent=url}
+});
 $('installbtn').addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(_){}deferredInstall=null;$('installbtn').hidden=true});
 window.addEventListener('appinstalled',()=>{$('installbtn').hidden=true});
 (function(){const ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),safari=/safari/i.test(ua)&&!/crios|fxios|edgios/i.test(ua);
