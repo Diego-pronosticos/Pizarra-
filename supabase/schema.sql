@@ -92,3 +92,9 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Permisos de la API: solo las personas con sesión iniciada pueden usar estas tablas
+-- (y, por las reglas de arriba, solo sobre sus propios datos). Los visitantes sin sesión, nada.
+grant usage on schema public to anon, authenticated;
+revoke all on public.profiles, public.favorites, public.combos, public.saved_picks from anon;
+grant select, insert, update, delete on public.profiles, public.favorites, public.combos, public.saved_picks to authenticated;
