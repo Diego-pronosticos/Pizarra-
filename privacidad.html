@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Privacidad · Pizarra de Pronósticos</title>
+<link rel="icon" type="image/png" href="icons/pz2-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&family=Barlow:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#F3F6FB;--surface:#FFFFFF;--ink:#0B1324;--muted:#5B6680;--line:#E2E8F1;--brand:#1A8FD6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#070B14;--surface:#0E1526;--ink:#EAF0FA;--muted:#8C98B2;--line:#1E2A45;--brand:#2DB7F5;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Barlow",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-left,0px)) 48px max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;font-size:2.4rem;line-height:1;margin:0 0 6px}
+h2{font-size:1.1rem;margin:26px 0 6px}
+p,li{color:var(--ink)}
+.muted{color:var(--muted);font-size:.9rem}
+a{color:var(--brand)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+ul{padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">← Volver a la Pizarra</a></p>
+  <h1>Política de privacidad</h1>
+  <p class="muted">Última actualización: 30 de noviembre de 2026</p>
+  <div class="box">
+    <p><b>En resumen:</b> la Pizarra de Pronósticos es una herramienta personal de análisis deportivo. Solo guarda lo necesario para que tu cuenta funcione, nadie más puede ver tus datos, no los vendemos ni los compartimos con anunciantes, y puedes borrarlo todo cuando quieras.</p>
+  </div>
+
+  <h2>Quién es responsable</h2>
+  <p>La Pizarra de Pronósticos es un proyecto personal de Diego (cuenta de GitHub «Diego-pronosticos»). Para cualquier consulta sobre tus datos, escribe a través del repositorio del proyecto en GitHub.</p>
+
+  <h2>Qué datos guardamos</h2>
+  <ul>
+    <li><b>Tu cuenta:</b> correo electrónico y contraseña. La contraseña se guarda cifrada; nadie, ni siquiera el responsable, puede leerla.</li>
+    <li><b>Tu perfil:</b> el nombre que elijas y tus ajustes (perfil de riesgo, colchón de valor y tema).</li>
+    <li><b>Lo que guardas en la app:</b> equipos y competiciones favoritos, pronósticos guardados con su resultado, y combos guardados (incluido lo que apuestas y el pago, si lo escribes).</li>
+  </ul>
+  <p>Sin cuenta, la app funciona igual, y lo que hagas (por ejemplo, tu combo) se queda solo en tu dispositivo.</p>
+
+  <h2>Para qué los usamos</h2>
+  <p>Únicamente para que puedas iniciar sesión y ver tus datos en cualquier dispositivo, y para calcular tu historial de aciertos. No enviamos publicidad, no hacemos perfiles comerciales y no vendemos ni cedemos tus datos a nadie.</p>
+
+  <h2>Dónde se guardan</h2>
+  <p>En <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>, un servicio de base de datos, en servidores de la región de América. Cada persona solo puede leer y modificar sus propios datos: así lo imponen las reglas de seguridad de la base de datos.</p>
+  <p>La página se aloja en GitHub Pages. Los resultados y marcadores se consultan a ESPN directamente desde tu navegador, sin enviar ningún dato tuyo.</p>
+
+  <h2>Cuánto tiempo</h2>
+  <p>Mientras tengas la cuenta. Si la eliminas, se borran de inmediato tu cuenta, tu perfil, tus favoritos, tus pronósticos y tus combos.</p>
+
+  <h2>Tus derechos</h2>
+  <ul>
+    <li><b>Ver y corregir</b> tus datos desde «Mi cuenta» en la app.</li>
+    <li><b>Borrarlo todo:</b> «Mi cuenta» → «Eliminar mi cuenta».</li>
+    <li><b>Preguntar</b> lo que quieras sobre tus datos a través del repositorio del proyecto.</li>
+  </ul>
+
+  <h2>Importante</h2>
+  <p>La Pizarra es una herramienta de análisis: no es una casa de apuestas, no recibe dinero ni apuesta por nadie. Las probabilidades son estimaciones y ningún pronóstico está garantizado. Solo para mayores de 18 años.</p>
+</main>
+</body>
+</html>

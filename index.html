@@ -811,7 +811,8 @@ function render(){
     $('empty').innerHTML=`<div class="empty"><svg aria-hidden="true"><use href="#i-tenis"/></svg><b>Sin partidos de tenis esta semana</b><span>La temporada ATP y WTA ha terminado. Cuando vuelva el calendario, en enero, los partidos aparecerán aquí.</span></div>`;return}
   $('filters').hidden=false;$('ptype').hidden=false;$('board').hidden=false;$('empty').innerHTML='';
   const RT=rangeTxt(),fx=filtered(),comps=compsOf(fx);
-  if(UI.comp!=='all'&&!comps.some(c=>c.k===UI.comp))UI.comp=comps.length?comps[0].k:'all';
+  const favOn=typeof hasFavs==='function'&&hasFavs()&&typeof isFavMatch==='function';
+  if(UI.comp!=='all'&&!(UI.comp==='fav'&&favOn)&&!comps.some(c=>c.k===UI.comp))UI.comp=comps.length?comps[0].k:'all';
   // resumen
   const totalPicks=fx.reduce((a,f)=>a+pickList(f).length,0),bt=backtestFor(),acc=bt.N?bt.H/bt.N:null;
   const tierName=(TIERS.find(t=>t.id===UI.tier)||{}).name||'';
@@ -828,20 +829,21 @@ function render(){
       </div></details></div>`;
   // competiciones
   const totLive=comps.reduce((a,c)=>a+c.live,0);
-  $('leagues').innerHTML=`<h3>Competiciones</h3><button type="button" class="lg-item" data-comp="all" aria-pressed="${UI.comp==='all'}"><span class="nm">Todas</span>${totLive?'<span class="lv" title="En directo"></span>':''}<span class="ct">${fx.length}</span></button>`+
+  $('leagues').innerHTML=`<h3>Competiciones</h3><button type="button" class="lg-item" data-comp="all" aria-pressed="${UI.comp==='all'}"><span class="nm">Todas</span>${totLive?'<span class="lv" title="En directo"></span>':''}<span class="ct">${fx.length}</span></button>`+(favOn?`<button type="button" class="lg-item favcomp" data-comp="fav" aria-pressed="${UI.comp==='fav'}"><span class="nm">Mis favoritos</span><span class="ct">${fx.filter(isFavMatch).length}</span></button>`:'')+
     comps.map(c=>`<button type="button" class="lg-item" data-comp="${esc(c.k)}" aria-pressed="${UI.comp===c.k}"><span class="nm">${esc(c.name)}</span>${c.live?'<span class="lv" title="En directo"></span>':''}<span class="ct">${c.n}</span></button>`).join('');
   renderList(fx,comps);
 }
 function renderList(fx,comps){
   fx=fx||filtered();comps=comps||compsOf(fx);
   if(!fx.length){$('list').innerHTML=`<div class="empty"><svg aria-hidden="true"><use href="#i-${tab}"/></svg><b>Nada por aquí</b><span>No hay partidos con estos filtros. Prueba con otro día o borra la búsqueda.</span></div>`;$('detail').innerHTML='';return}
-  let list=(UI.comp==='all'?fx:fx.filter(f=>f.src+'|'+f.lg===UI.comp)).slice().sort((a,b)=>UI.comp==='all'?((a.pr??50)-(b.pr??50)||a.t.localeCompare(b.t)):a.t.localeCompare(b.t));
-  const title=UI.comp==='all'?'Todas las competiciones':(comps.find(c=>c.k===UI.comp)||{}).name||'';
+  const grouped=UI.comp==='all'||UI.comp==='fav';
+  let list=(UI.comp==='all'?fx:UI.comp==='fav'?fx.filter(f=>typeof isFavMatch==='function'&&isFavMatch(f)):fx.filter(f=>f.src+'|'+f.lg===UI.comp)).slice().sort((a,b)=>grouped?((a.pr??50)-(b.pr??50)||a.t.localeCompare(b.t)):a.t.localeCompare(b.t));
+  const title=UI.comp==='all'?'Todas las competiciones':UI.comp==='fav'?'Mis favoritos':(comps.find(c=>c.k===UI.comp)||{}).name||'';
   const shown=list.slice(0,UI.shown);
   let html=`<div class="lhead"><h2>${esc(title)}</h2><span>${list.length} partido${list.length>1?'s':''} · Pulsa uno para ver su ficha</span></div>`,lastDay='',lastLg='';
   for(const f of shown){
     const dk=dayKey(f.t);
-    if(UI.comp==='all'){const lg=f.src+'|'+f.lg;if(lg!==lastLg){html+=`<div class="dayh">${esc(tab==='futbol'?f.lg:f.srcLabel)}</div>`;lastLg=lg}}
+    if(grouped){const lg=f.src+'|'+f.lg;if(lg!==lastLg){html+=`<div class="dayh">${esc(tab==='futbol'?f.lg:f.srcLabel)}</div>`;lastLg=lg}}
     else if(dk!==lastDay){html+=`<div class="dayh">${esc(dayName(dk))}</div>`;lastDay=dk}
     html+=rowHTML(f);
   }
@@ -856,7 +858,7 @@ function rowHTML(f){
   const {soc,ph,pd,pa}=probs(f),C=teamColors(f),k=keyOf(f),n=pickList(f).length,favH=ph>=pa;
   const day=dayName(dayKey(f.t)).split(' · ')[0];
   return `<button type="button" class="mrow" data-m="${esc(k)}" aria-current="${UI.sel===k}">
-    <span class="mt"><b>${esc(timeStr(f.t))}</b><small data-live-row="${esc(k)}">${esc(UI.comp==='all'?day:'')}</small></span>
+    <span class="mt"><b>${esc(timeStr(f.t))}</b><small data-live-row="${esc(k)}">${esc(UI.comp==='all'||UI.comp==='fav'?day:'')}</small></span>
     <span class="mteams">
       <span class="ln">${crestHTML(f,0)}<span class="nm ${favH?'fav':''}">${esc(f.h)}</span><span class="sc" data-sc="${esc(k)}|0"></span><span class="pc" style="color:${C.hb}">${pct(ph)}</span></span>
       <span class="ln">${crestHTML(f,1)}<span class="nm ${favH?'':'fav'}">${esc(f.a)}</span><span class="sc" data-sc="${esc(k)}|1"></span><span class="pc" style="color:${C.ab}">${pct(pa)}</span></span>
@@ -1218,5 +1220,7 @@ fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);FROMCACHE=r.heade
   route();paintSlip();paintOffline();
 }).catch(err=>{$('list').innerHTML=`<div class="empty"><b>No se pudieron cargar los datos</b><span>${esc(err.message)}. Recarga la página.</span></div>`});
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="cuenta.js"></script>
 </body>
 </html>
