@@ -515,6 +515,31 @@ main .wrap{padding-bottom:110px}
 .cs-big{font-family:var(--f-display);font-weight:900;font-style:italic;font-size:2.6rem;line-height:1}
 .combosec .chip2,.realp .chip2{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff;border-radius:99px;padding:2px 10px}
 .realp .sent{font-size:.84rem;font-weight:600;color:var(--ink);margin-top:4px}
+.legs li{grid-template-columns:auto minmax(0,1fr) auto}
+.legs li .weak,.legs li .subform{grid-column:1/-1}
+.lacts{display:flex;align-items:center;gap:4px}
+.lsub{font:inherit;font-size:.74rem;font-weight:800;border:1px solid var(--line2);background:var(--surface);color:var(--brand2);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.lsub[aria-expanded="true"]{border-color:var(--brand2)}
+.legs li.hassub .lt small{white-space:normal;overflow:visible}
+.legs li.hassub{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.legs li.isweak{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 5%,var(--surface2))}
+.subline{display:flex;flex-wrap:wrap;gap:2px 6px;font-size:.84rem;line-height:1.3}
+.subline .rec{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.subline .arr{color:var(--gold);font-weight:900}
+.subline b{color:var(--ink)}
+.weak{font-size:.8rem;font-weight:600;color:var(--bad);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;line-height:1.35}
+.weak .btn3{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,var(--line));padding:4px 10px;font-size:.78rem}
+.subform{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;background:var(--surface);border:1px dashed var(--line2);border-radius:10px;padding:10px}
+.subform input{font:inherit;font-size:.92rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;text-transform:none;letter-spacing:0}
+.subform .hint,.subform .subbtns{grid-column:1/-1}
+.subform .hint.err{color:var(--bad)}
+.subbtns{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:480px){.subform{grid-template-columns:1fr}}
+.subsum{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.subsum ul{margin:0;padding-left:18px;color:var(--muted)}
+.cs-subs{font-size:.86rem!important;color:var(--ink)!important}
+.cs-subs b{color:var(--bad)}
+.cs-leg.sub{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
 </style>
 </head>
 <body>
@@ -675,7 +700,7 @@ function lvClass(p){return p>=.85?'lv1':p>=.7?'lv2':p>=.55?'lv3':p>=.4?'lv4':'lv
 function range(){const t=TIERS.find(x=>x.id===UI.tier);return t.id==='per'?[UI.thr,1]:[t.lo,t.hi]}
 const rangeTxt=()=>{const [lo,hi]=range();return hi>=1?`≥${pct(lo)}`:`${Math.round(lo*100)}–${Math.round(hi*100)}%`};
 let DATA=null,tab='futbol';
-const UI={cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
+const UI={subEdit:null,cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
 try{const t=+localStorage.getItem('pizarra-thr');if(t>=.2&&t<=.95)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cu=+localStorage.getItem('pizarra-cushion');if(cu===.05||cu===.1)UI.cushion=cu}catch(e){}
 
 function fixtures(){
@@ -941,18 +966,23 @@ function comboSentence(n,P){const [prof]=profileOf(P);return `Tu combo de ${n} $
 const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(/\$/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return isFinite(x)?x:NaN};
 const money=x=>'$'+x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function slipCalc(){
-  const legs=SLIP.map(l=>Object.assign({},l,{p:findLegP(l)}));
-  const P=legs.reduce((a,l)=>a*l.p,1);
+  // p: probabilidad del modelo (recomendación original) · pe: la que se usa (la del sustituto si lo hay)
+  const legs=SLIP.map(l=>{const p=findLegP(l);return Object.assign({},l,{p,pe:l.sub?l.sub.p:p})});
+  const Po=legs.reduce((a,l)=>a*l.p,1),P=legs.reduce((a,l)=>a*l.pe,1);
+  // efecto de cada sustitución, en el orden de la lista: el combo baja de A a B
+  let run=Po;const steps=[];
+  legs.forEach((l,i)=>{if(!l.sub)return;const before=run;run=run*l.sub.p/l.p;l.from=before;l.to=run;
+    l.weak=l.sub.p<.65||run<before*.75;steps.push(i)});
   const byMatch={};legs.forEach(l=>{if(!l.manual)byMatch[l.k]=(byMatch[l.k]||0)+1});
   const corr=Object.values(byMatch).some(n=>n>1);
-  return {legs,P,corr};
+  return {legs,P,Po,steps,corr};
 }
 function paintSlip(){
   const fab=$('slipfab'),el=$('slip');
-  const {legs,P,corr}=slipCalc();
+  const {legs,P,Po,steps,corr}=slipCalc();
   fab.hidden=false;
   fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
-  paintComboSec(legs,P,corr);
+  paintComboSec(legs,P,corr,Po,steps);
   if(!UI.slipOpen){el.hidden=true;return}
   el.hidden=false;
   const [prof,pc]=profileOf(P),stake=num(SLIPIN.stake),pay=num(SLIPIN.pay);
@@ -962,24 +992,27 @@ function paintSlip(){
     const offered=pay/stake,implied=stake/pay,need=fair*(1+UI.cushion),ev=P*pay-stake,ok=offered>=need;
     const fits=(UI.tier==='per')?P>=UI.thr:(()=>{const t=TIERS.find(x=>x.id===UI.tier);return P>=t.lo&&P<(t.hi>=1?1.01:t.hi)})();
     verdict=`<div class="verdict ${ok?'ok':'no'}"><b>${ok?'✓ Tiene valor':'✗ Sin valor'}</b>
-      <span>Probabilidad que implica el pago: ${money(stake)} ÷ ${money(pay)} = <b>${pctP(implied)}</b>. Probabilidad real del modelo: <b>${pctP(P)}</b>.</span>
+      <span>Probabilidad que implica el pago: ${money(stake)} ÷ ${money(pay)} = <b>${pctP(implied)}</b>. ${steps.length?'Probabilidad real de tu combo con las sustituciones':'Probabilidad real del modelo'}: <b>${pctP(P)}</b>.</span>
       <span>${ok?`La probabilidad real supera a la del pago con el colchón del ${Math.round(UI.cushion*100)}% (hacía falta al menos ${pctP(implied*(1+UI.cushion))}).`:`Con el colchón del ${Math.round(UI.cushion*100)}%, la probabilidad real debería ser al menos <b>${pctP(Math.min(1,implied*(1+UI.cushion)))}</b>. Para que tuviera valor, por ${money(stake)} deberían pagarte al menos <b>${money(stake*need)}</b>.`}</span>
       <span>A la larga, de cada ${money(stake)} que apuestes así recuperarías unos <b>${money(Math.max(0,P*pay))}</b> (${ev>=0?'ganancia':'pérdida'} media de ${money(Math.abs(ev))}).</span>
       <span>${fits?`Encaja con tu perfil <b>${esc((TIERS.find(t=>t.id===UI.tier)||{}).name||'')}</b>.`:`<b>No encaja</b> con tu perfil ${esc((TIERS.find(t=>t.id===UI.tier)||{}).name||'')}: este combo es <b>${prof.toLowerCase()}</b>.`}</span></div>`;
   }
   el.innerHTML=`<div class="slip-in">
     <div class="sh"><h2>Mi combo</h2><button type="button" class="dclose" data-slipclose>✕</button></div>
-    ${legs.length?`<ol class="legs">${legs.map((l,i)=>`<li><span class="lp" style="--p:${Math.round(l.p*100)}">${Math.round(l.p*100)}%</span><span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':''}</small></span><button type="button" class="lx" data-rmleg="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ol>`
+    ${legs.length?`<ol class="legs">${legs.map((l,i)=>legHTML(l,i)).join('')}</ol>`
       :`<p class="hint">Pulsa <b>+</b> en las selecciones de cada partido para añadirlas, o usa «Sugerir combo para mi perfil».</p>`}
     <div class="sugg"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button>${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
     ${legs.length?`<div class="realp" style="--pc:var(${pc})">
-      <span class="lbl">Tu probabilidad real de ganar</span>
+      ${steps.length?`<div class="subsum"><span><b>Combo original (recomendado):</b> ${legs.length} ${legs.length===1?'selección':'selecciones'}, probabilidad real ${pctP(Po)}, cuota justa ${fairF(Po)}.</span>
+        <span><b>Sustituciones aplicadas:</b></span><ul>${steps.map(i=>{const l=legs[i];return `<li>${esc(l.label)} (${pct(l.p)}) → ${esc(l.sub.name)} (${pct(l.sub.p)}): el combo baja de ${pctP(l.from)} a ${pctP(l.to)}.</li>`}).join('')}</ul>
+        <span><b>Combo sustituido:</b> probabilidad real ${pctP(P)}, cuota justa ${fairF(P)}.</span></div>`:''}
+      <span class="lbl">${steps.length?'Tu probabilidad real con las sustituciones':'Tu probabilidad real de ganar'}</span>
       <b>${pctP(P)}</b>
       <span>De cada 100 veces, sale unas <b>${outOf100(P)}</b>.</span>
       <span class="chip2">${prof}</span><span>Cuota justa del combo: <b>${fairF(P)}</b></span>
       <span class="sent">${esc(comboSentence(legs.length,P))}</span>
       ${corr?'<span class="warn2">Hay varias selecciones del mismo partido: están relacionadas y la probabilidad real puede ser algo distinta.</span>':''}
-      <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.p*100)+'%').join(' × ')}.</span></div>
+      <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.pe*100)+'%').join(' × ')}.${steps.length?' En las sustituidas se usa la probabilidad que escribiste (la de Kalshi): es el precio del mercado, no una estimación del modelo.':''}</span></div>
     <div class="payrow"><label class="f" for="stake">Cuánto apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
       <label class="f" for="pay">Pago máximo ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
     <div id="verdict">${verdict||'<p class="hint">Opcional: escribe cuánto apuestas y el pago máximo de tu casa (o Kalshi) para saber si tiene valor.</p>'}</div>`:''}
@@ -989,7 +1022,26 @@ function paintSlip(){
       <button type="button" class="btn2" data-addmanual>Añadir</button><p class="hint">Usa tu propia estimación. La app no puede comprobarla.</p></details>
   </div>`;
 }
-function paintComboSec(legs,P,corr){
+function legHTML(l,i){
+  const editing=UI.subEdit===i;
+  const head=`<span class="lp">${Math.round(l.pe*100)}%</span>`;
+  let body;
+  if(l.sub){
+    body=`<span class="lt"><span class="subline"><span class="rec">Recomendado: ${esc(l.label)} (${pct(l.p)})</span> <span class="arr">→</span> <b>Usado en Kalshi: ${esc(l.sub.name)} (${pct(l.sub.p)})</b></span>
+      <small>${esc(l.match||'Selección manual')} · el combo baja de ${pctP(l.from)} a ${pctP(l.to)}</small></span>`;
+  }else{
+    body=`<span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':''}</small></span>`;
+  }
+  const acts=`<span class="lacts"><button type="button" class="lsub" data-subedit="${i}" aria-expanded="${editing}">${l.sub?'Editar':'Sustituir'}</button><button type="button" class="lx" data-rmleg="${i}" aria-label="Quitar">✕</button></span>`;
+  const warn=l.sub&&l.weak?`<div class="weak">⚠ Esta sustitución debilita mucho el combo${l.sub.p<.65?` (el sustituto solo tiene ${pct(l.sub.p)})`:''}${l.to<l.from*.75?`: baja el combo un ${Math.round((1-l.to/l.from)*100)}%`:''}. Considera quitar esta selección. <button type="button" class="btn3" data-rmleg="${i}">Quitar y recalcular</button></div>`:'';
+  const form=editing?`<div class="subform">
+      <label class="f" for="subname">Mercado que vende Kalshi<input type="text" id="subname" value="${esc(l.sub?l.sub.name:'')}" placeholder="Ej.: Atalanta +1,5 goles"></label>
+      <label class="f" for="subprob">Probabilidad en Kalshi (%)<input type="text" inputmode="decimal" id="subprob" value="${l.sub?Math.round(l.sub.p*1000)/10:''}" placeholder="59"></label>
+      <p class="hint" id="subprev">Escribe la probabilidad que muestra Kalshi para ese mercado.</p>
+      <div class="subbtns"><button type="button" class="btn2" data-subapply="${i}">Aplicar</button>${l.sub?`<button type="button" class="btn3" data-subclear="${i}">Volver a la recomendación</button>`:''}<button type="button" class="btn3" data-subcancel>Cancelar</button></div></div>`:'';
+  return `<li class="${l.sub?'hassub':''} ${l.sub&&l.weak?'isweak':''}">${head}${body}${acts}${warn}${form}</li>`;
+}
+function paintComboSec(legs,P,corr,Po,steps){
   const el=$('combosec');if(!el)return;
   if(tab==='tenis'||!DATA){el.hidden=true;return}el.hidden=false;
   if(!legs.length){el.innerHTML=`<div class="cs-main"><h2>Mi combo</h2><p>Pulsa <b>+</b> en las selecciones de los partidos que quieras combinar y aquí verás tu <b>probabilidad real</b> de ganarlo todo junto, su cuota justa y si tiene valor.</p></div><div class="cs-act"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button></div>`;return}
@@ -997,7 +1049,8 @@ function paintComboSec(legs,P,corr){
   let v='';if(isFinite(stake)&&isFinite(pay)&&stake>0&&pay>stake){const ok=(pay/stake)>=(1/P)*(1+UI.cushion);v=`<span class="cs-v ${ok?'ok':'no'}">${ok?'✓ Tiene valor':'✗ Sin valor'} · pago implica ${pctP(stake/pay)}</span>`}
   el.innerHTML=`<div class="cs-main" style="--pc:var(${pc})"><h2>Mi combo</h2>
     <p class="cs-sent">${esc(comboSentence(legs.length,P))}</p>
-    <div class="cs-legs">${legs.slice(0,12).map(l=>`<span class="cs-leg"><b>${Math.round(l.p*100)}%</b> ${esc(l.label)}</span>`).join('')}${legs.length>12?`<span class="cs-leg">+${legs.length-12}</span>`:''}</div>
+    ${steps&&steps.length?`<p class="cs-subs">${steps.length} ${steps.length===1?'sustitución':'sustituciones'} para Kalshi: el combo pasa de ${pctP(Po)} (recomendado) a ${pctP(P)}.${steps.some(i=>legs[i].weak)?' <b>Hay sustituciones que debilitan mucho el combo.</b>':''}</p>`:''}
+    <div class="cs-legs">${legs.slice(0,12).map(l=>`<span class="cs-leg ${l.sub?'sub':''}"><b>${Math.round(l.pe*100)}%</b> ${esc(l.sub?l.sub.name:l.label)}</span>`).join('')}${legs.length>12?`<span class="cs-leg">+${legs.length-12}</span>`:''}</div>
     ${corr?'<p class="warn2">Hay varias selecciones del mismo partido: están relacionadas.</p>':''}${v}</div>
     <div class="cs-act"><span class="cs-big" style="color:var(${pc})">${pctP(P)}</span><span class="chip2" style="background:var(${pc})">${prof}</span><button type="button" class="btn2" data-opencombo>Ver y editar</button></div>`;
 }
@@ -1014,7 +1067,13 @@ $('slipfab').addEventListener('click',()=>{UI.slipOpen=!UI.slipOpen;paintSlip()}
 document.addEventListener('click',e=>{
   const ad=e.target.closest('[data-add]');if(ad){const [k,fa,s,L]=JSON.parse(ad.dataset.add);toggleLeg(k,fa,s,L);return}
   if(e.target.closest('[data-slipclose]')){UI.slipOpen=false;paintSlip();return}
-  const rm=e.target.closest('[data-rmleg]');if(rm){SLIP.splice(+rm.dataset.rmleg,1);saveSlip();paintSlip();if(UI.sel)renderDetail();return}
+  const rm=e.target.closest('[data-rmleg]');if(rm){SLIP.splice(+rm.dataset.rmleg,1);UI.subEdit=null;saveSlip();paintSlip();if(UI.sel)renderDetail();return}
+  const se=e.target.closest('[data-subedit]');if(se){const i=+se.dataset.subedit;UI.subEdit=UI.subEdit===i?null:i;paintSlip();const n=$('subname');if(n)n.focus();return}
+  if(e.target.closest('[data-subcancel]')){UI.subEdit=null;paintSlip();return}
+  const sc=e.target.closest('[data-subclear]');if(sc){delete SLIP[+sc.dataset.subclear].sub;UI.subEdit=null;saveSlip();paintSlip();return}
+  const sa=e.target.closest('[data-subapply]');if(sa){const i=+sa.dataset.subapply,name=$('subname').value.trim(),p=num($('subprob').value)/100;
+    if(!name||!(p>0&&p<1)){$('subprev').textContent='Escribe el nombre del mercado y una probabilidad entre 1 y 99.';$('subprev').classList.add('err');return}
+    SLIP[i].sub={name,p};UI.subEdit=null;saveSlip();paintSlip();return}
   if(e.target.closest('[data-clear]')){SLIP=[];saveSlip();paintSlip();if(UI.sel)renderDetail();return}
   if(e.target.closest('[data-suggest]')){suggestCombo();return}
   if(e.target.closest('[data-opencombo]')){UI.slipOpen=true;paintSlip();return}
@@ -1022,13 +1081,17 @@ document.addEventListener('click',e=>{
     SLIP.push({id:'m'+Date.now(),manual:true,p,label:d,match:''});saveSlip();paintSlip();return}
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='subprob'||e.target.id==='subname'){const i=UI.subEdit;const pv=$('subprev');if(i==null||!pv)return;
+    const p=num($('subprob').value)/100,{legs,P}=slipCalc(),l=legs[i];
+    if(p>0&&p<1&&l){const np=P/l.pe*p;pv.classList.remove('err');pv.textContent=`Vista previa: el combo pasaría de ${pctP(P)} a ${pctP(np)}${p<.65||np<P*.75?' (sustitución débil)':''}.`}
+    else pv.textContent='Escribe la probabilidad que muestra Kalshi para ese mercado.';return}
   if(e.target.id==='stake'||e.target.id==='pay'){SLIPIN[e.target.id]=e.target.value;saveSlip();
     const pos=e.target.selectionStart,id=e.target.id;paintSlip();const el=$(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='cushion'){UI.cushion=+e.target.value;try{localStorage.setItem('pizarra-cushion',UI.cushion)}catch(_){}if(UI.sel)renderDetail();paintSlip()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('detail').classList.contains('open')){if(history.state&&history.state.m)history.back();else closeMatch()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='subname'||e.target.id==='subprob')){const b=document.querySelector('[data-subapply]');if(b){e.preventDefault();b.click()}return}if(e.key==='Escape'&&$('detail').classList.contains('open')){if(history.state&&history.state.m)history.back();else closeMatch()}});
 
 /* ---------- marcadores en directo (ESPN, desde el navegador) ---------- */
 const LIVE_SRC={futbol:[['futbol','soccer/all','limit=1000']],americano:[['nfl','football/nfl','limit=1000'],['ncaaf','football/college-football','groups=80&limit=1000']],
