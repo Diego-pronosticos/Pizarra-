@@ -6,6 +6,12 @@
 <title>Pizarra de Pronósticos</title>
 <meta name="description" content="Pronósticos deportivos con datos reales: fútbol de todas las ligas, NFL y NBA. Probabilidades, córners, tarjetas, goles y marcadores en directo.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230FA958'/%3E%3Cpath d='M24 14l8 5.8-3 9.4H19l-3-9.4z' fill='white'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pizarra">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap">
 <meta name="theme-color" content="#070B14">
@@ -452,7 +458,8 @@ details.help>summary,details.gloss>summary,details.box>summary,button.more,summa
   .tiers .tier{flex:0 0 172px;min-width:172px;scroll-snap-align:start}
 }
 /* botón de tema */
-.themebtn{position:absolute;top:18px;right:max(16px,env(safe-area-inset-right,0px));font:inherit;font-size:.8rem;font-weight:700;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(6px);z-index:2}
+.topbtns{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;z-index:2}
+.themebtn{font:inherit;font-size:.8rem;font-weight:700;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(6px);z-index:2}
 .themebtn:hover{background:rgba(255,255,255,.16)}
 .themebtn:focus-visible{outline:3px solid #F5C451;outline-offset:2px}
 /* mejor opción */
@@ -540,6 +547,12 @@ main .wrap{padding-bottom:110px}
 .cs-subs{font-size:.86rem!important;color:var(--ink)!important}
 .cs-subs b{color:var(--bad)}
 .cs-leg.sub{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+/* PWA */
+.installbtn{background:#F5C451!important;color:#1A1300!important;border-color:transparent!important}
+.pwa-note{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;border-radius:12px;padding:10px 14px;font-size:.88rem;background:color-mix(in srgb,var(--low) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--low) 45%,var(--line));color:var(--ink)}
+.pwa-note.ios{background:color-mix(in srgb,var(--brand2) 10%,var(--surface));border-color:color-mix(in srgb,var(--brand2) 40%,var(--line))}
+.pwa-note .shr{display:inline-block;font-weight:900;color:var(--brand2)}
+@media (display-mode: standalone){.brand .eyebrow{margin-top:4px}}
 </style>
 </head>
 <body>
@@ -551,7 +564,7 @@ main .wrap{padding-bottom:110px}
 </svg>
 
 <header class="hero">
-  <button type="button" class="themebtn" id="themebtn" aria-label="Cambiar entre tema claro y oscuro"></button>
+  <div class="topbtns"><button type="button" class="themebtn installbtn" id="installbtn" hidden>📲 Instalar app</button><button type="button" class="themebtn" id="themebtn" aria-label="Cambiar entre tema claro y oscuro"></button></div>
   <svg class="deco" id="deco" aria-hidden="true"><use href="#i-futbol"/></svg>
   <div class="wrap">
     <div class="brand">
@@ -569,6 +582,8 @@ main .wrap{padding-bottom:110px}
 </header>
 
 <main><div class="wrap">
+  <div class="pwa-note" id="offline" hidden></div>
+  <div class="pwa-note ios" id="ioshint" hidden><span>📲 <b>Instálala en tu iPhone:</b> pulsa <b>Compartir</b> <span class="shr" aria-hidden="true">⬆︎</span> abajo en Safari y luego <b>«Añadir a pantalla de inicio»</b>.</span><button type="button" class="btn3" id="ioshide">Entendido</button></div>
   <section class="ptype" id="ptype" aria-labelledby="pt-h">
     <h2 id="pt-h">¿Qué tipo de apuesta buscas?</h2>
     <p class="sub">Cuanto más segura, más veces sale pero menos paga. Cuanto más arriesgada, menos veces sale pero paga más.</p>
@@ -1169,8 +1184,24 @@ async function pollLive(){
 setInterval(pollLive,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollLive()});
 
+/* =================== PWA =================== */
+const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let deferredInstall=null;
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(!STANDALONE)$('installbtn').hidden=false});
+$('installbtn').addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(_){}deferredInstall=null;$('installbtn').hidden=true});
+window.addEventListener('appinstalled',()=>{$('installbtn').hidden=true});
+(function(){const ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),safari=/safari/i.test(ua)&&!/crios|fxios|edgios/i.test(ua);
+  let seen=false;try{seen=localStorage.getItem('pizarra-ioshint')==='1'}catch(_){}
+  if(ios&&safari&&!STANDALONE&&!seen)$('ioshint').hidden=false;
+  $('ioshide').addEventListener('click',()=>{$('ioshint').hidden=true;try{localStorage.setItem('pizarra-ioshint','1')}catch(_){}});})();
+let FROMCACHE=false;
+function paintOffline(){const el=$('offline');if(navigator.onLine&&!FROMCACHE){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=`<span>📡 <b>Sin conexión.</b> Estás viendo los últimos datos guardados${DATA?` (del ${new Date(DATA.generated).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})})`:''}. Los marcadores en directo vuelven cuando haya red.</span>`}
+window.addEventListener('online',()=>{FROMCACHE=false;paintOffline();if(typeof pollLive==='function')pollLive()});window.addEventListener('offline',paintOffline);
+
 document.body.dataset.sport=(['futbol','americano','baloncesto','tenis'].includes(location.hash.slice(1))?location.hash.slice(1):'futbol');
-fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);FROMCACHE=r.headers.get('X-Pizarra-Cache')==='1';return r.json()}).then(d=>{
   DATA=d;
   const g=new Date(d.generated);
   const stamp=()=>{const m=Math.max(0,Math.round((Date.now()-g)/60000));
@@ -1178,7 +1209,7 @@ fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
     $('stamp').textContent=`Actualizado ${ago} (${g.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}) · Pronósticos cada 3 horas · Marcadores en directo cada minuto · Todas las ligas · Próximos ${d.ahead} días`};
   stamp();setInterval(stamp,60000);
   for(const [t,ks] of Object.entries(TABS)){const n=ks.reduce((a,k)=>a+(d.sports[k]?.fixtures.length||0),0);$('n-'+t).textContent=n}
-  route();paintSlip();
+  route();paintSlip();paintOffline();
 }).catch(err=>{$('list').innerHTML=`<div class="empty"><b>No se pudieron cargar los datos</b><span>${esc(err.message)}. Recarga la página.</span></div>`});
 </script>
 </body>
