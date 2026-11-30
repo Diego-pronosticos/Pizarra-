@@ -626,6 +626,8 @@ def main():
         out['sports'][key] = {'label': src['label'], 'group': src.get('sport', 'futbol'), 'fixtures': fx,
                               'skipped': skipped, 'trained': len(done), 'backtest': bt}
     build_sprites(out)
+    with open(os.path.join(HERE, 'version.json'), 'w') as f:
+        json.dump({'generated': out['generated']}, f)
     with open(os.path.join(HERE, 'data.json'), 'w') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
     print('data.json', os.path.getsize(os.path.join(HERE, 'data.json')) // 1024, 'KB', file=sys.stderr)

@@ -3,3 +3,4 @@ site/
 data.json
 logos-*.webp
 __pycache__/
+version.json

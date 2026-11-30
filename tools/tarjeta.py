@@ -7,7 +7,7 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-URL = 'https://diego-pronosticos.github.io/Pizarra-/'
+URL = 'https://diego-pronosticos.github.io/Pizarra-/instalar.html'
 ICON = os.path.join(ROOT, 'icons', 'pz2-512.png')
 
 
@@ -38,7 +38,7 @@ qr = qrcode.QRCode(border=2, box_size=12, error_correction=qrcode.constants.ERRO
 q = qr.make_image(fill_color='black', back_color='white').convert('RGBA').resize((440, 440), Image.NEAREST)
 qx, qy = 80, 600
 d.rounded_rectangle([qx - 16, qy - 16, qx + 456, qy + 456], radius=28, fill=(255, 255, 255)); img.alpha_composite(q, (qx, qy))
-d.text((qx, qy + 476), 'Escanea con la cámara', font=font(34), fill=(245, 196, 81))
+d.text((qx, qy + 476), 'Escanea para instalarla', font=font(34), fill=(245, 196, 81))
 sx, sy = 580, 610
 d.text((sx, sy), 'CÓMO INSTALARLA', font=font(36), fill=(34, 166, 232)); sy += 64
 for title, ls in (('iPhone (Safari)', ['Abre el enlace en Safari', 'Pulsa Compartir ⬆', '"Añadir a pantalla', 'de inicio"']),
@@ -48,7 +48,7 @@ for title, ls in (('iPhone (Safari)', ['Abre el enlace en Safari', 'Pulsa Compar
         d.text((sx, sy), l, font=font(30, False), fill=(201, 211, 232)); sy += 42
     sy += 26
 d.rounded_rectangle([60, 1150, W - 60, 1250], radius=24, fill=(22, 32, 58))
-d.text((W / 2, 1200), URL.replace('https://', ''), font=font(38), fill=(255, 255, 255), anchor='mm')
+d.text((W / 2, 1200), URL.replace('https://', '').replace('instalar.html', ''), font=font(38), fill=(255, 255, 255), anchor='mm')
 d.text((W / 2, 1320), 'Herramienta de análisis: no recibe dinero ni apuesta por nadie.', font=font(28, False), fill=(147, 160, 184), anchor='mm')
 d.text((W / 2, 1365), 'Solo para mayores de 18 años. Apuesta con responsabilidad.', font=font(28, False), fill=(147, 160, 184), anchor='mm')
 bw = W - 160

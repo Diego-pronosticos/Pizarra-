@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pizarra de Pronósticos · Instálala gratis</title>
+<meta name="description" content="Pronósticos de fútbol, NFL y NBA con la probabilidad real de cada apuesta y de tus combos. Gratis, sin anuncios.">
+<meta property="og:title" content="Pizarra de Pronósticos">
+<meta property="og:description" content="Probabilidad real de cada apuesta y de tus combos, cuota justa y acierto comprobado. Gratis.">
+<meta property="og:image" content="https://diego-pronosticos.github.io/Pizarra-/compartir.png">
+<meta name="theme-color" content="#070B14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/pz2-192.png">
+<link rel="apple-touch-icon" href="icons/pz2-apple-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Página de bienvenida: cabecera oscura con el icono, tres razones, instalación según el dispositivo */
+:root{--bg:#F3F6FB;--surface:#FFFFFF;--soft:#EEF2F8;--line:#E2E8F1;--ink:#0B1324;--muted:#5B6680;
+  --brand1:#6A4CFF;--brand2:#1A8FD6;--gold:#F5C451;--good:#059669;color-scheme:light;
+  --f-display:"Barlow Condensed","Arial Narrow",Impact,system-ui,sans-serif;--f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#070B14;--surface:#0E1526;--soft:#16203A;--line:#1E2A45;--ink:#EAF0FA;--muted:#8C98B2;--brand2:#2DB7F5;--good:#34D399;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--f-body);-webkit-font-smoothing:antialiased}
+.hero{color:#fff;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 40px) max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px));
+  background:radial-gradient(800px 380px at 85% -10%,rgba(47,211,140,.35),transparent 60%),radial-gradient(800px 420px at 0% -20%,rgba(106,76,255,.55),transparent 60%),linear-gradient(180deg,#0B1324,#070B14);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px) 0 0/44px 44px;-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent);pointer-events:none}
+.hero>*{position:relative}
+.icon{width:120px;height:120px;border-radius:28px;box-shadow:0 24px 50px -14px rgba(106,76,255,.8)}
+.badge{display:table;margin:18px auto 0;background:var(--gold);color:#1A1300;font-family:var(--f-display);font-style:italic;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:.82rem;padding:3px 12px;transform:skewX(-12deg)}
+.badge span{display:inline-block;transform:skewX(12deg)}
+h1{font-family:var(--f-display);font-style:italic;font-weight:900;text-transform:uppercase;font-size:clamp(2.4rem,10vw,3.8rem);line-height:.92;margin:12px 0 10px;text-wrap:balance}
+.lead{max-width:34ch;margin:0 auto;color:#C9D3E8;font-size:1.08rem}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:24px;min-width:min(320px,100%);font:inherit;font-weight:800;font-size:1.1rem;color:#fff;text-decoration:none;border:0;border-radius:16px;padding:15px 22px;cursor:pointer;
+  background:linear-gradient(135deg,var(--brand1),var(--brand2));box-shadow:0 18px 40px -14px rgba(45,150,245,.8)}
+.cta:focus-visible,.btn2:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.sub{display:block;margin-top:10px;font-size:.85rem;color:#93A0B8}
+main{max-width:760px;margin:-28px auto 0;padding:0 max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px;position:relative}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 14px 34px -22px rgba(16,24,40,.35)}
+.card h2{font-family:var(--f-display);font-style:italic;font-weight:900;text-transform:uppercase;font-size:1.5rem;line-height:1;margin:0 0 12px}
+.why{display:grid;gap:12px}
+.why div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.why .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-family:var(--f-display);font-style:italic;font-weight:900;font-size:1.25rem;color:#fff;background:linear-gradient(135deg,var(--brand1),var(--brand2))}
+.why b{display:block}
+.why p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-family:var(--f-display);font-style:italic;font-weight:900}
+.share{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;border:2px solid var(--brand2);color:var(--brand2);font-weight:900;vertical-align:middle;margin:0 2px}
+.devices{display:flex;gap:6px;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.devices button{flex:1;font:inherit;font-weight:800;border:0;border-radius:9px;padding:8px;background:transparent;color:var(--muted);cursor:pointer}
+.devices button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px -4px rgba(0,0,0,.3)}
+.btn2{font:inherit;font-weight:800;border:1px solid var(--brand2);color:var(--brand2);background:color-mix(in srgb,var(--brand2) 8%,transparent);border-radius:12px;padding:12px 16px;cursor:pointer;width:100%;margin-top:12px}
+.qrwrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.qrwrap img{width:150px;height:150px;border-radius:12px;background:#fff;padding:6px}
+@media (max-width:460px){.qrwrap{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.fine{font-size:.82rem;color:var(--muted);text-align:center;margin:0}
+.fine a{color:var(--brand2)}
+.ok{color:var(--good);font-weight:700}
+</style>
+</head>
+<body>
+<header class="hero">
+  <img class="icon" src="icons/pz2-512.png" alt="Icono de Pizarra de Pronósticos">
+  <div class="badge"><span>Gratis · Sin anuncios</span></div>
+  <h1>Pizarra de Pronósticos</h1>
+  <p class="lead">Fútbol, NFL y NBA con la <b>probabilidad real</b> de cada apuesta y de tus combos.</p>
+  <a class="cta" href="./" id="open">Abrir la app</a>
+  <span class="sub">No ocupa espacio · Funciona sin conexión</span>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="h-why">
+    <h2 id="h-why">Por qué usarla</h2>
+    <div class="why">
+      <div><span class="n">%</span><span><b>Tu probabilidad real</b><p>Cada selección dice cuántas veces sale de cada 10, y «Mi combo» te dice la probabilidad de ganarlo todo junto.</p></span></div>
+      <div><span class="n">$</span><span><b>¿Tiene valor?</b><p>Escribe lo que te paga tu casa o Kalshi y la app te dice si compensa el riesgo.</p></span></div>
+      <div><span class="n">✓</span><span><b>Acierto comprobado</b><p>Enseña cuánto acertó de verdad en las últimas semanas, con el número de casos.</p></span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-inst" id="instalar">
+    <h2 id="h-inst">Instálala en tu móvil</h2>
+    <div class="devices" role="group" aria-label="Tu dispositivo">
+      <button type="button" data-dev="ios" aria-pressed="false">iPhone</button>
+      <button type="button" data-dev="android" aria-pressed="false">Android</button>
+      <button type="button" data-dev="pc" aria-pressed="false">Ordenador</button>
+    </div>
+    <div data-show="ios" hidden>
+      <ol class="steps">
+        <li><span>Abre esta página en <b>Safari</b> (en iPhone tiene que ser Safari).</span></li>
+        <li><span>Pulsa <b>Compartir</b> <span class="share" aria-hidden="true">↑</span> en la barra de abajo.</span></li>
+        <li><span>Elige <b>«Añadir a pantalla de inicio»</b> y luego <b>Añadir</b>.</span></li>
+      </ol>
+    </div>
+    <div data-show="android" hidden>
+      <button type="button" class="cta" id="installbtn" hidden style="width:100%;margin-top:0">Instalar la app</button>
+      <ol class="steps" id="androidsteps">
+        <li><span>Abre esta página en <b>Chrome</b>.</span></li>
+        <li><span>Pulsa el menú <b>⋮</b> arriba a la derecha.</span></li>
+        <li><span>Elige <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.</span></li>
+      </ol>
+    </div>
+    <div data-show="pc" hidden>
+      <div class="qrwrap"><img src="icons/qr-instalar.png" alt="Código QR para abrir esta página en el móvil" width="150" height="150">
+        <p>Escanea el código con la cámara de tu móvil para instalarla allí. En el ordenador puedes usarla directamente con <b>Abrir la app</b>; en Chrome o Edge también puedes instalarla con el icono de la barra de direcciones.</p></div>
+    </div>
+    <p class="ok" id="already" hidden>✓ Ya la tienes instalada en este dispositivo.</p>
+    <button type="button" class="btn2" id="sharebtn">Compartir con un amigo</button>
+  </section>
+
+  <p class="fine">Herramienta de análisis: no recibe dinero ni apuesta por nadie. Las probabilidades son estimaciones.<br>Solo para mayores de 18 años · <a href="privacidad.html">Privacidad</a></p>
+</main>
+
+<script>
+const ua=navigator.userAgent;
+const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const android=/android/i.test(ua);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function show(dev){document.querySelectorAll('[data-dev]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dev===dev));document.querySelectorAll('[data-show]').forEach(s=>s.hidden=s.dataset.show!==dev)}
+show(ios?'ios':android?'android':'pc');
+document.querySelectorAll('[data-dev]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.dev)));
+if(standalone)document.getElementById('already').hidden=false;
+let deferred=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;const b=document.getElementById('installbtn');b.hidden=false;document.getElementById('androidsteps').hidden=true;
+  document.getElementById('open').textContent='Instalar la app';document.getElementById('open').onclick=ev=>{ev.preventDefault();b.click()}});
+document.getElementById('installbtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(_){}deferred=null});
+window.addEventListener('appinstalled',()=>{document.getElementById('already').hidden=false});
+document.getElementById('sharebtn').addEventListener('click',async e=>{
+  const url=location.href.split('#')[0],text='Mira esta app de pronósticos: te dice la probabilidad real de cada apuesta y de tus combos. Gratis.';
+  if(navigator.share){try{await navigator.share({title:'Pizarra de Pronósticos',text,url})}catch(_){}return}
+  try{await navigator.clipboard.writeText(text+' '+url);e.target.textContent='✓ Enlace copiado'}catch(_){e.target.textContent=url}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

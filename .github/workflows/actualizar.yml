@@ -37,7 +37,7 @@ jobs:
       - name: Preparar la web
         run: |
           mkdir -p site
-          cp -r index.html cuenta.js privacidad.html data.json logos-*.webp manifest.webmanifest sw.js icons compartir.png site/
+          cp -r index.html cuenta.js privacidad.html instalar.html version.json data.json logos-*.webp manifest.webmanifest sw.js icons compartir.png site/
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
