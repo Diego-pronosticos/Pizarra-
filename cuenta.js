@@ -152,7 +152,7 @@
         const name = ($$('acc-name')?.value || '').trim().slice(0, 40);
         const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: location.origin + location.pathname, data: { display_name: name } } });
         if (error) throw error;
-        if (data.session) { if (name) await sb.from('profiles').update({ display_name: name }).eq('id', data.user.id); close(); toast('¡Cuenta creada!') }
+        if (data.session) { if (name) { await sb.from('profiles').update({ display_name: name }).eq('id', data.user.id); if (ACC.profile) ACC.profile.display_name = name; paintHeader() } close(); toast('¡Cuenta creada!') }
         else { mode = 'login'; paintModal('Te hemos enviado un correo para confirmar tu cuenta. Ábrelo y luego entra aquí con tu contraseña.', true) }
       }
     } catch (err) { msg.className = 'msg bad'; msg.textContent = ES(err.message) }
