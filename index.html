@@ -71,7 +71,7 @@ nav.tabs a:focus-visible{outline:3px solid #FFC531;outline-offset:2px}
 
 /* ---------- filtros ---------- */
 main .wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:20px}
-.filters{background:var(--surface);border-radius:16px;padding:16px 18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;align-items:end;
+.filters{background:var(--surface);border-radius:16px;padding:16px 18px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 16px;align-items:end;
   box-shadow:0 10px 30px -18px rgba(16,24,40,.35);border:1px solid var(--line)}
 @media (max-width:960px){.filters{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.filters{grid-template-columns:minmax(0,1fr)}}
@@ -488,6 +488,18 @@ details.help>summary,details.gloss>summary,details.box>summary,button.more,summa
 .legs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .legs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .lp{font-family:var(--f-display);font-weight:900;font-style:italic;font-size:1.1rem;color:var(--brand2);min-width:3.2ch}
+.lp small{display:block;font-family:var(--f-body,inherit);font-style:normal;font-weight:700;font-size:.68rem;color:var(--muted);white-space:nowrap}
+.cu{font-size:.72em;font-weight:700;opacity:.85;white-space:nowrap}
+.mteams .pc .cu{display:block;text-align:right;font-size:.62rem;line-height:1;margin-top:1px}
+.ring b.cuo{font-size:.78rem}
+.subunit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.8rem;font-weight:700}
+.subunit button{border:1px solid var(--line,#ccd);background:var(--surface);color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer}
+.subunit button[aria-pressed="true"]{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.fairnote{font-size:.74rem;color:var(--muted);margin:4px 0 0}
+.cohbad{font-size:.78rem;font-weight:700;color:#b45309;margin-top:4px;grid-column:1/-1}
+.cohwarn{background:#fff7e6;color:#8a4b00;border:1px solid #f5c26b;border-radius:10px;padding:8px 12px;font-size:.84rem;font-weight:700;margin:8px 0}
+[data-theme=dark] .cohwarn{background:#3a2a0c;color:#ffd58a;border-color:#7a5518}
+[data-theme=dark] .cohbad{color:#ffc266}
 .lt{display:flex;flex-direction:column;min-width:0}.lt b{font-size:.88rem;line-height:1.25}.lt small{color:var(--muted);font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lx{font:inherit;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:1rem;padding:4px 6px}
 .sugg{display:flex;gap:8px;flex-wrap:wrap}
@@ -682,7 +694,7 @@ details.flist summary{font-size:.82rem}
       <dt>Hándicap</dt><dd>«Gana por más de 5,5» exige ganar por 6 o más. «+5,5» te vale si pierde por 5 o menos, o si gana.</dd>
       <dt>Córners, tarjetas, tiros, faltas</dt><dd>Las cuentas del partido entero (o de un equipo, si lleva su nombre). Las tarjetas cuentan amarillas y rojas como 1 cada una.</dd>
       <dt>Goleador</dt><dd>El jugador marca al menos un gol en cualquier momento del partido.</dd>
-      <dt>Cuota mínima</dt><dd>Es 1 ÷ probabilidad. Con un 80%, la cuota mínima es 1,25.</dd>
+      <dt>Cuota justa</dt><dd>Es 1 ÷ probabilidad, en decimal como en BetPlay. Con un 80%, la cuota justa es 1.25. Es la del modelo, sin el margen de la casa: la casa suele pagar algo menos.</dd>
     </dl></details>
     </details>
   </section>
@@ -691,6 +703,7 @@ details.flist summary{font-size:.82rem}
     <label class="f" for="cushion">Colchón de valor<select id="cushion"><option value="0.05">5 % (recomendado)</option><option value="0.1">10 % (más exigente)</option></select></label>
     <label class="f" for="sort">Ordenar selecciones<select id="sort"><option value="safe">Más seguras primero</option><option value="value">Mejor cuota primero</option></select></label>
     <label class="f" for="q">Buscar equipo<input type="search" id="q" placeholder="Ej.: Barcelona"></label>
+    <label class="f" for="fmtsel" title="Cuota justa = 1 ÷ probabilidad, según el modelo y sin el margen de la casa">Mostrar<select id="fmtsel"><option value="both">Ambos (% y cuota)</option><option value="pct">Porcentaje</option><option value="odd">Cuota</option></select></label>
     <div class="chips" id="chips"></div>
   </div>
   <div class="summary" id="summary"></div>
@@ -715,7 +728,17 @@ details.flist summary{font-size:.82rem}
 <script>
 const fmt=(x,d=1)=>Number(x).toFixed(d).replace('.',',');
 const pct=p=>Math.round(p*100)+'%';
-const odd=p=>(1/p).toFixed(2).replace('.',',');
+/* cuota decimal como en BetPlay (1.14): 1 ÷ probabilidad. Es la cuota JUSTA del modelo, sin margen de la casa. */
+const cuo=p=>{const f=1/p;return f>=1000?String(Math.round(f)):f.toFixed(2)};
+const odd=cuo;
+/* formato elegido en «Mostrar»: 'both' (por defecto), 'pct' u 'odd'. txt = el porcentaje ya escrito */
+const showP=(p,txt)=>UI.fmt==='pct'?txt:UI.fmt==='odd'?'cuota '+cuo(p):`${txt} · cuota ${cuo(p)}`;
+const showPH=(p,txt)=>UI.fmt==='pct'?txt:UI.fmt==='odd'?cuo(p):`${txt}<small class="cu"> · ${cuo(p)}</small>`;
+const showRow=(p,txt)=>UI.fmt==='both'?`${txt}<small class="cu">${cuo(p)}</small>`:showPH(p,txt);
+const showS=(p,txt)=>UI.fmt==='pct'?txt:UI.fmt==='odd'?cuo(p):`${txt} · ${cuo(p)}`;
+const pct1=p=>fmt(p*100,1)+'%';
+const houseName=()=>({kalshi:'Kalshi',betplay:'BetPlay'})[UI.cb&&UI.cb.book]||'la casa';
+const parseOdd=v=>{const x=parseFloat(String(v).trim().replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:NaN};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=id=>document.getElementById(id);
 
@@ -768,6 +791,80 @@ const HOUSE_RULES={
     traduccion:{'dc|12':'En BetPlay: «Gana cualquiera de los dos»','dc|1X':'En BetPlay: doble oportunidad «{L} o empate»','dc|X2':'En BetPlay: doble oportunidad «{V} o empate»',
                 'c|O':'En BetPlay: esquinas (córners) totales','c|U':'En BetPlay: esquinas (córners) totales'}}
 };
+/* Coherencia dentro de un mismo partido. Lista editable: [A, relación, B, cuándo]
+   - relación 'contiene': si sale A, B sale sola (no tiene sentido combinarlas).
+   - relación 'contradice': A y B no pueden salir las dos.
+   - mercados: 'res:H' gana local · 'res:D' empate · 'res:A' gana visitante · 'dc:1X' / 'dc:X2' / 'dc:12' doble oportunidad
+     'dnb:H' / 'dnb:A' empate no válido · 'btts:Y' marcan los dos · 'btts:N' no marcan los dos · 'ml:H' / 'ml:A' ganador
+     'g:O' más de… goles · 'g:U' menos de… goles · 'gh:' goles local · 'ga:' goles visitante (igual c córners, k tarjetas, f faltas, s tiros, t puntos)
+     'sp:H' / 'sp:A' hándicap (gana por más de la línea)
+   - cuándo (opcional): condición con las líneas, a = línea de A, b = línea de B. Ej.: 'b<=1.5'.
+   Comprobado en BetPlay (1 dic 2026): bloquea «Ambos marcan Sí» + «Más de 0,5» y + «Más de 1,5»; permite + «Menos de 3,5». */
+const COHERENCIA=[
+  ['btts:Y','contiene','g:O','b<=1.5'],      // marcan los dos ⇒ al menos 2 goles
+  ['btts:Y','contiene','gh:O','b<=0.5'],
+  ['btts:Y','contiene','ga:O','b<=0.5'],
+  ['btts:Y','contradice','g:U','b<=1.5'],
+  ['btts:Y','contradice','gh:U','b<=0.5'],
+  ['btts:Y','contradice','ga:U','b<=0.5'],
+  ['g:U','contiene','btts:N','a<=1.5'],      // menos de 0,5 o 1,5 goles ⇒ no marcan los dos
+  ['gh:U','contiene','btts:N','a<=0.5'],
+  ['ga:U','contiene','btts:N','a<=0.5'],
+  ['res:H','contiene','dc:1X'],['res:H','contiene','dc:12'],['res:A','contiene','dc:X2'],['res:A','contiene','dc:12'],
+  ['res:D','contiene','dc:1X'],['res:D','contiene','dc:X2'],['res:H','contiene','dnb:H'],['res:A','contiene','dnb:A'],
+  ['res:H','contiene','gh:O','b<=0.5'],['res:A','contiene','ga:O','b<=0.5'],
+  ['res:H','contiene','g:O','b<=0.5'],['res:A','contiene','g:O','b<=0.5'],
+  ['res:H','contradice','res:A'],['res:H','contradice','res:D'],['res:A','contradice','res:D'],
+  ['res:H','contradice','dc:X2'],['res:A','contradice','dc:1X'],['res:D','contradice','dc:12'],
+  ['res:H','contradice','dnb:A'],['res:A','contradice','dnb:H'],['dnb:H','contradice','dnb:A'],
+  ['res:H','contradice','gh:U','b<=0.5'],['res:A','contradice','ga:U','b<=0.5'],
+  ['res:H','contradice','g:U','b<=0.5'],['res:A','contradice','g:U','b<=0.5'],
+  ['ml:H','contradice','ml:A'],
+  ['sp:H','contiene','ml:H','a>=0'],['sp:A','contiene','ml:A','a>=0'],
+  ['sp:H','contradice','ml:A','a>=0'],['sp:A','contradice','ml:H','a>=0'],
+  ['ml:H','contiene','sp:H','b<0'],['ml:A','contiene','sp:A','b<0'],
+];
+/* equipo ↔ total del mismo dato: «Equipo: más de a» contiene «Más de b» si b<=a; «Menos de a» (total) contiene «Equipo: menos de b» si b>=a */
+for(const [eq,tot] of [['gh','g'],['ga','g'],['ch','c'],['ca','c'],['kh','k'],['ka','k'],['fh','f'],['fa','f'],['sh','s'],['sa','s'],['th','t'],['ta','t']])
+  COHERENCIA.push([eq+':O','contiene',tot+':O','b<=a'],[tot+':U','contiene',eq+':U','b>=a'],[eq+':O','contradice',tot+':U','b<=a+0.5']);
+/* líneas del mismo mercado (y del mismo jugador): «Más de 2,5» contiene «Más de 1,5»; «Menos de 1,5» contiene «Menos de 2,5»;
+   un «más de» y un «menos de» que se cruzan se contradicen (Más de 2,5 + Menos de 2,5 o de 3,0) */
+const LINEAS_ANIDADAS=['g','gh','ga','c','ch','ca','k','kh','ka','f','fh','fa','s','sh','sa','t','th','ta','pp'];
+const COH_RULES=COHERENCIA.map(([A,rel,B,cond])=>{const [fa,sa]=A.split(':'),[fb,sb]=B.split(':');
+  let test=()=>true;if(cond){const m=String(cond).replace(/\s/g,'').match(/^([ab])(<=|>=|<|>|==)([ab]|-?[\d.]+)(?:\+([\d.]+))?$/);
+    if(m)test=(a,b)=>{const v={a,b},x=v[m[1]],y=(m[3]==='a'||m[3]==='b'?v[m[3]]:+m[3])+(m[4]?+m[4]:0);
+      if(typeof x!=='number'||!isFinite(y))return false;return m[2]==='<='?x<=y:m[2]==='>='?x>=y:m[2]==='<'?x<y:m[2]==='>'?x>y:x===y}}
+  return {fa,sa,fb,sb,rel,test}});
+/* x, y = [familia, lado, línea]. Devuelve null, {rel:'contiene',de:x|y} (de = la que contiene a la otra) o {rel:'contradice'} */
+function cohRel(x,y){
+  const [f1,s1,L1]=x,[f2,s2,L2]=y;
+  if(f1===f2&&LINEAS_ANIDADAS.includes(f1)&&typeof L1==='number'&&typeof L2==='number'){
+    let d1=s1,d2=s2;
+    if(f1==='pp'){const n1=s1.slice(s1.indexOf('|')+1),n2=s2.slice(s2.indexOf('|')+1);if(n1!==n2)return null;d1=s1[0];d2=s2[0]}
+    if(d1===d2){if(L1===L2)return null;const xs=d1==='O'?L1>L2:L1<L2;return {rel:'contiene',de:xs?x:y}}
+    const [o,u]=d1==='O'?[L1,L2]:[L2,L1];return u<=o+.5?{rel:'contradice'}:null;
+  }
+  if(f1==='sp'&&f2==='sp'&&s1!==s2&&L1+L2>=-.5)return {rel:'contradice'};
+  if(f1==='sp'&&f2==='sp'&&s1===s2&&L1!==L2)return {rel:'contiene',de:L1>L2?x:y};
+  for(const r of COH_RULES){
+    if(r.fa===f1&&r.sa===s1&&r.fb===f2&&r.sb===s2&&r.test(L1,L2))return {rel:r.rel,de:x};
+    if(r.fa===f2&&r.sa===s2&&r.fb===f1&&r.sb===s1&&r.test(L2,L1))return {rel:r.rel,de:y};
+  }
+  return null;
+}
+/* avisos del combo: selecciones del mismo partido contenidas o contradictorias (no bloquea; la fórmula no cambia) */
+function cohCheck(legs){
+  const notes=new Map(),bad=new Set();
+  const add=(i,t)=>{const n=notes.get(i)||[];if(!n.includes(t))n.push(t);notes.set(i,n);bad.add(i)};
+  for(let i=0;i<legs.length;i++)for(let j=i+1;j<legs.length;j++){
+    const a=legs[i],b=legs[j];if(a.manual||b.manual||a.sub||b.sub||!a.k||a.k!==b.k)continue;
+    const x=[a.fa,a.s,a.L],r=cohRel(x,[b.fa,b.s,b.L]);if(!r)continue;
+    if(r.rel==='contradice'){add(i,`Se contradice con «${b.label}»: no pueden salir las dos.`);add(j,`Se contradice con «${a.label}»: no pueden salir las dos.`)}
+    else{const [big,small]=r.de===x?[a,b]:[b,a],si=r.de===x?j:i,bi=r.de===x?i:j;
+      add(si,`Esta selección ya sale sola si sale «${big.label}»: no suma nada combinarlas.`);add(bi,`Contiene a «${small.label}» (si sale esta, aquella sale sola).`)}
+  }
+  return {notes,n:bad.size};
+}
 const SPORT_LABEL=f=>f?(f.src==='futbol'?f.lg:f.srcLabel):'';
 /* avisos de la casa elegida para cada selección del combo */
 function houseCheck(legs,book){
@@ -852,7 +949,8 @@ function range(){const t=TIERS.find(x=>x.id===UI.tier);return t.id==='per'?[UI.t
 const rangeTxt=()=>{const [lo,hi]=range();return hi>=1?(lo<=0?'sin mínimo':`≥${pct(lo)}`):`${Math.round(lo*100)}–${Math.round(hi*100)}%`};
 const thrTxt=v=>v<=0?'Sin mínimo':v+'%';
 let DATA=null,tab='futbol';
-const UI={lgs:new Set(),subEdit:null,cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
+const UI={fmt:'both',subUnit:'pct',lgs:new Set(),subEdit:null,cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
+try{const fm=localStorage.getItem('pizarra-fmt');if(['both','pct','odd'].includes(fm))UI.fmt=fm}catch(e){}
 try{const t=+localStorage.getItem('pizarra-thr');if(t>=0&&t<=.95&&localStorage.getItem('pizarra-thr')!==null)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cu=+localStorage.getItem('pizarra-cushion');if(cu===.05||cu===.1)UI.cushion=cu}catch(e){}
 
 function fixtures(){
@@ -871,7 +969,7 @@ function buildFilters(){
   $('day').innerHTML=`<option value="all">Próximos ${DATA.ahead} días</option>`+days.map(d=>`<option value="${d}">${esc(dayName(d))}</option>`).join('');
   if(UI.day!=='all'&&!days.includes(UI.day))UI.day='all';$('day').value=UI.day;
   $('chips').innerHTML=`<span class="l">Mercados</span>`+(GROUPS[tab]||[]).map(g=>`<button type="button" class="chip" style="--c:${gc(g)}" data-g="${esc(g)}" aria-pressed="${UI.groups.size===0||UI.groups.has(g)}">${esc(g)}</button>`).join('');
-  $('sort').value=UI.sort;$('cushion').value=String(UI.cushion);
+  $('sort').value=UI.sort;$('cushion').value=String(UI.cushion);$('fmtsel').value=UI.fmt;
   buildTiers();
 }
 const groupOn=g=>UI.groups.size===0||UI.groups.has(g);
@@ -1005,10 +1103,10 @@ function rowHTML(f){
   return `<button type="button" class="mrow" data-m="${esc(k)}" aria-current="${UI.sel===k}">
     <span class="mt"><b>${esc(timeStr(f.t))}</b><small data-live-row="${esc(k)}">${esc(tabSel().length===1&&!tabSel()[0].startsWith('fav|')?'':day)}</small></span>
     <span class="mteams">
-      <span class="ln">${crestHTML(f,0)}<span class="nm ${favH?'fav':''}">${esc(f.h)}</span><span class="sc" data-sc="${esc(k)}|0"></span><span class="pc" style="color:${C.hb}">${pct(ph)}</span></span>
-      <span class="ln">${crestHTML(f,1)}<span class="nm ${favH?'':'fav'}">${esc(f.a)}</span><span class="sc" data-sc="${esc(k)}|1"></span><span class="pc" style="color:${C.ab}">${pct(pa)}</span></span>
+      <span class="ln">${crestHTML(f,0)}<span class="nm ${favH?'fav':''}">${esc(f.h)}</span><span class="sc" data-sc="${esc(k)}|0"></span><span class="pc" style="color:${C.hb}">${showRow(ph,pct(ph))}</span></span>
+      <span class="ln">${crestHTML(f,1)}<span class="nm ${favH?'':'fav'}">${esc(f.a)}</span><span class="sc" data-sc="${esc(k)}|1"></span><span class="pc" style="color:${C.ab}">${showRow(pa,pct(pa))}</span></span>
     </span>
-    <span class="mside">${(()=>{const b=bestPick(f);return b?`<span class="best" title="Mejor opción para tu perfil">★ ${esc(label(f,b[0],b[1],b[2]))} · ${pct(b[3])}</span>`:''})()}${soc?`<span class="dr"><span class="w">Empate </span><span class="x">X </span>${pct(pd)}</span>`:''}<span class="npk ${n?'':'zero'}" style="--t:${tierColorFor()}" title="Selecciones ${rangeTxt()}">${n}<span class="w"> ${n===1?'selección':'selecciones'}</span><span class="x"> ✓</span></span></span>
+    <span class="mside">${(()=>{const b=bestPick(f);return b?`<span class="best" title="Mejor opción para tu perfil">★ ${esc(label(f,b[0],b[1],b[2]))} · ${showS(b[3],pct(b[3]))}</span>`:''})()}${soc?`<span class="dr"><span class="w">Empate </span><span class="x">X </span>${showS(pd,pct(pd))}</span>`:''}<span class="npk ${n?'':'zero'}" style="--t:${tierColorFor()}" title="Selecciones ${rangeTxt()}">${n}<span class="w"> ${n===1?'selección':'selecciones'}</span><span class="x"> ✓</span></span></span>
   </button>`;
 }
 function renderDetail(){
@@ -1020,7 +1118,7 @@ function renderDetail(){
   if(soc){const nm={g:'Goles',c:'Córners',k:'Tarjetas',s:'Tiros a puerta',f:'Faltas'};for(const x of ['g','c','k','s','f'])if(P[x])stats.push([nm[x],`${fmt(P[x][0])}–${fmt(P[x][1])}`])}
   else{stats.push(['Marcador',`${Math.round(P.pts[0])}–${Math.round(P.pts[1])}`],['Total',fmt(P.pts[0]+P.pts[1])],['Margen local',`${P.pts[0]>=P.pts[1]?'+':'−'}${fmt(Math.abs(P.pts[0]-P.pts[1]))}`])}
   const best=bestPick(f);
-  const row=([fa,s,L,p],star)=>{const g=GROUP[fa],lk=legKey(k,fa,s,L),inS=SLIP.some(x=>x.id===lk);return `<div class="pick ${lvClass(p)} ${star?'star':''}" style="--c:${gc(g)}" data-pk="${esc(JSON.stringify([fa,s,L]))}"><span class="ring" style="--p:${Math.round(p*100)}" title="Probabilidad ${pct(p)}"><b>${Math.round(p*100)}</b></span><span><span class="g">${star?'★ Mejor opción · ':''}${esc(g)}</span><span class="lb">${esc(label(f,fa,s,L))}</span><span class="x">Sale ${tenOf(p)} veces · cuota justa ${odd(p)} · <b>valor si pagan ${fmt(valueFrom(p),2)} o más</b><span class="comb">Combinable: ${combTxt(fa)}</span></span></span><button type="button" class="addleg" data-add="${esc(JSON.stringify([k,fa,s,L]))}" aria-pressed="${inS}" title="${inS?'Quitar del combo':'Añadir a mi combo'}">${inS?'✓':'+'}</button></div>`};
+  const row=([fa,s,L,p],star)=>{const g=GROUP[fa],lk=legKey(k,fa,s,L),inS=SLIP.some(x=>x.id===lk);return `<div class="pick ${lvClass(p)} ${star?'star':''}" style="--c:${gc(g)}" data-pk="${esc(JSON.stringify([fa,s,L]))}"><span class="ring" style="--p:${Math.round(p*100)}" title="Probabilidad ${pct(p)} · cuota justa ${cuo(p)}">${UI.fmt==='odd'?`<b class="cuo">${cuo(p)}</b>`:`<b>${Math.round(p*100)}</b>`}</span><span><span class="g">${star?'★ Mejor opción · ':''}${esc(g)}</span><span class="lb">${esc(label(f,fa,s,L))}</span><span class="x">Sale ${tenOf(p)} veces · cuota justa ${odd(p)} · <b>valor si pagan ${valueFrom(p).toFixed(2)} o más</b><span class="comb">Combinable: ${combTxt(fa)}</span></span></span><button type="button" class="addleg" data-add="${esc(JSON.stringify([k,fa,s,L]))}" aria-pressed="${inS}" title="${inS?'Quitar del combo':'Añadir a mi combo'}">${inS?'✓':'+'}</button></div>`};
   const MAX=8,rest=pk.length-MAX;
   const groups=(GROUPS[tab]||[]).filter(g=>f.m.some(x=>GROUP[x[0]]===g));
   if(!groups.includes(UI.mgroup))UI.mgroup=groups[0];
@@ -1028,9 +1126,9 @@ function renderDetail(){
     <div class="dtop"><span class="lg">${esc(tab==='futbol'?f.lg:f.srcLabel)} · ${esc(dayName(dayKey(f.t)))} · ${esc(timeStr(f.t))}</span><button type="button" class="dclose" data-close>✕ Cerrar</button></div>
     <div class="live-line" data-live="${esc(k)}"></div>
     <div class="score">
-      <div class="tm">${crestHTML(f,0,true)}<span class="nm">${esc(f.h)}</span><span class="pc" style="color:${C.hb}">${pct(ph)}</span></div>
-      <div class="vs"><b>VS</b>${soc?`<span>${pct(pd)}</span><small>Empate</small>`:''}</div>
-      <div class="tm">${crestHTML(f,1,true)}<span class="nm">${esc(f.a)}</span><span class="pc" style="color:${C.ab}">${pct(pa)}</span></div>
+      <div class="tm">${crestHTML(f,0,true)}<span class="nm">${esc(f.h)}</span><span class="pc" style="color:${C.hb}">${showPH(ph,pct(ph))}</span></div>
+      <div class="vs"><b>VS</b>${soc?`<span>${showPH(pd,pct(pd))}</span><small>Empate</small>`:''}</div>
+      <div class="tm">${crestHTML(f,1,true)}<span class="nm">${esc(f.a)}</span><span class="pc" style="color:${C.ab}">${showPH(pa,pct(pa))}</span></div>
     </div>
     <div class="bar" aria-hidden="true"><span style="width:${ph*100}%;background:${C.hb}"></span>${soc?`<span style="width:${pd*100}%;background:var(--draw)"></span>`:''}<span style="width:${pa*100}%;background:${C.ab}"></span></div>
     <div class="dsec">Lo que se espera</div>
@@ -1120,6 +1218,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='day'){UI.day=e.target.value;UI.shown=60;render()}
   if(e.target.id==='sort'){UI.sort=e.target.value;render()}
+  if(e.target.id==='fmtsel'){UI.fmt=e.target.value;try{localStorage.setItem('pizarra-fmt',UI.fmt)}catch(_){}render();if(UI.sel)renderDetail();paintSlip()}
 });
 document.addEventListener('click',e=>{
   const c=e.target.closest('.chip');
@@ -1165,7 +1264,7 @@ function toggleLeg(k,fa,s,L){
 }
 function profileOf(P){return P>=.75?['Segura','--t1']:P>=.55?['Media','--t2']:['Arriesgada','--t5']}
 const pctP=P=>{const v=P*100;return v>=10?fmt(v,0)+'%':v>=.1?fmt(v,1)+'%':v>=.001?v.toPrecision(2).replace('.',',')+'%':'menos de 0,001%'};
-const fairF=P=>{const f=1/P;return f>=1000?Math.round(f).toLocaleString('de-DE'):f>=10?fmt(f,1):fmt(f,2)};
+const fairF=P=>cuo(P);
 const outOf100=P=>P*100<.5?'menos de 1':String(Math.round(P*100));
 const timesTxt=P=>{const v=P*100;return v>=.5?`De cada 100 veces, sale unas ${Math.round(v)}`:v>=.05?`De cada 100 veces, sale 0 o 1 (unas ${Math.max(1,Math.round(v*10))} de cada 1.000)`:'De cada 100 veces, sale 0 o 1 (menos de 1 de cada 1.000)'};
 function comboSentence(n,P){const [prof]=profileOf(P);return `Tu combo de ${n} ${n===1?'elección':'elecciones'}: probabilidad real ${pctP(P)}. ${timesTxt(P)}. Cuota justa: ${fairF(P)}. Perfil: ${prof.toLowerCase()}.`}
@@ -1191,7 +1290,7 @@ function paintSlip(){
   const {legs,P,Po,steps,corr,corrPP,nSports}=slipCalc();
   const hc=houseCheck(legs,UI.cb.book);
   fab.hidden=false;
-  fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
+  fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${UI.fmt==='odd'?'cuota '+fairF(P):UI.fmt==='both'?pctP(P)+' · '+fairF(P):pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
   paintComboSec(legs,P,corr,Po,steps);
   if(!UI.slipOpen){el.hidden=true;return}
   el.hidden=false;
@@ -1215,17 +1314,18 @@ function paintSlip(){
     <div class="sugg">${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
     ${legs.length?`<div class="realp" style="--pc:var(${pc})">
       ${steps.length?`<div class="subsum"><span><b>Combo original (recomendado):</b> ${legs.length} ${legs.length===1?'selección':'selecciones'}, probabilidad real ${pctP(Po)}, cuota justa ${fairF(Po)}.</span>
-        <span><b>Sustituciones aplicadas:</b></span><ul>${steps.map(i=>{const l=legs[i];return `<li>${esc(l.label)} (${pct(l.p)}) → ${esc(l.sub.name)} (${pct(l.sub.p)}): el combo baja de ${pctP(l.from)} a ${pctP(l.to)}.</li>`}).join('')}</ul>
+        <span><b>Sustituciones aplicadas:</b></span><ul>${steps.map(i=>{const l=legs[i];return `<li>${esc(l.label)} (${showP(l.p,pct1(l.p))}) → ${esc(l.sub.name)} (${showP(l.sub.p,pct1(l.sub.p))}): el combo baja de ${pctP(l.from)} a ${pctP(l.to)}.</li>`}).join('')}</ul>
         <span><b>Combo sustituido:</b> probabilidad real ${pctP(P)}, cuota justa ${fairF(P)}.</span></div>`:''}
       <span class="lbl">${steps.length?'Tu probabilidad real con las sustituciones':'Tu probabilidad real de ganar'}</span>
-      <b>${pctP(P)}</b>
-      <span>${timesTxt(P)}.</span>
+      <b>${UI.fmt==='odd'?fairF(P):pctP(P)}</b>
+      <span>${UI.fmt==='odd'?`Cuota justa del combo (probabilidad real ${pctP(P)}). `:''}${timesTxt(P)}.</span>
       <span class="chip2">${prof}</span><span>Cuota justa del combo: <b>${fairF(P)}</b></span>
+      <span class="fairnote">Cuota justa = 1 ÷ probabilidad, según el modelo y sin el margen de la casa. La cuota que ofrece ${esc(houseName())} suele ser algo más baja.</span>
       <span class="sent">${esc(comboSentence(legs.length,P))}</span>
       ${corr?'<span class="warn2">Hay varias selecciones del mismo partido: están relacionadas y la probabilidad real puede ser algo distinta.</span>':''}
       ${nSports>1&&UI.cb.book==='kalshi'?'<span class="warn2">Este combo mezcla deportes. Kalshi puede no permitir combinar deportes distintos en un mismo ticket (BetPlay sí). Compruébalo en Kalshi antes de comprar.</span>':''}
       ${corrPP?'<span class="warn2 strong">⚠ Combinas puntos de un jugador con el ganador, el hándicap o los puntos de su mismo partido. Están muy relacionados (si su equipo anota mucho, él suele anotar más), así que la probabilidad real del combo puede ser bastante distinta de la calculada.</span>':''}
-      <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.pe*100)+'%').join(' × ')}.${steps.length?' En las sustituidas se usa la probabilidad que escribiste (la de Kalshi): es el precio del mercado, no una estimación del modelo.':''}</span></div>
+      <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.pe*100)+'%').join(' × ')}.${steps.length?' En las sustituidas se usa la probabilidad que escribiste (la de ${esc(houseName())}): es el precio del mercado, no una estimación del modelo.':''}</span></div>
     <div class="payrow"><label class="f" for="stake">Cuánto apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
       <label class="f" for="pay">Pago máximo ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
     <div id="verdict">${verdict||'<p class="hint">Opcional: escribe cuánto apuestas y el pago máximo de tu casa (o Kalshi) para saber si tiene valor.</p>'}</div>`:''}
@@ -1261,33 +1361,40 @@ function slipToolsHTML(hc){
     <label class="f" for="slipbook">Casa<select id="slipbook"><option value="any"${UI.cb.book==='any'?' selected':''}>Cualquier casa</option><option value="kalshi"${UI.cb.book==='kalshi'?' selected':''}>Kalshi</option><option value="betplay"${UI.cb.book==='betplay'?' selected':''}>BetPlay</option></select></label>
     <button type="button" class="btn2" data-copylist>📋 Copiar lista</button></div>
     ${H?`<details class="houseguide"><summary>Cómo combinar en ${H.nombre}</summary><ul>${H.guia.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></details>`:''}
-    ${hc.issues.length?`<div class="housewarn">⚠ ${hc.issues.length} ${hc.issues.length===1?'selección no se puede poner':'selecciones no se pueden poner'} así en ${H.nombre}. Están marcadas abajo; quítalas o usa «Sustituir».</div>`:''}`;
+    ${hc.issues.length?`<div class="housewarn">⚠ ${hc.issues.length} ${hc.issues.length===1?'selección no se puede poner':'selecciones no se pueden poner'} así en ${H.nombre}. Están marcadas abajo; quítalas o usa «Sustituir».</div>`:''}
+    ${(()=>{const c=cohCheck(slipCalc().legs);return c.n?`<div class="cohwarn">⚠ ${c.n} ${c.n===1?'selección choca':'selecciones chocan'} con otra del mismo partido (una ya sale sola si sale la otra, o se contradicen). Están marcadas abajo; quita una de cada pareja.</div>`:''})()}
+    <p class="fairnote">${UI.fmt==='pct'?'':'Cuotas justas según el modelo, sin el margen de la casa. '}</p>`;
 }
 function slipListHTML(legs,hc){
-  UI._hc=hc;
+  UI._hc=hc;UI._coh=cohCheck(legs);
   if(UI.slipSort==='safe')return `<ol class="legs">${legs.map((l,i)=>[l,i]).sort((a,b)=>b[0].pe-a[0].pe).map(([l,i])=>legHTML(l,i)).join('')}</ol>`;
   return groupLegs(legs).map(g=>`<section class="lgrp"><h4>${esc(g.name)}</h4>${g.matches.map(mm=>`<div class="mgrp"><div class="mgh"><b>${esc(mm.name)}</b>${mm.t&&mm.t!=='9'?`<small>${esc(dayName(dayKey(mm.t)).split(' · ')[0])} · ${esc(timeStr(mm.t))}</small>`:''}</div><ol class="legs">${mm.items.map(m=>legHTML(m.l,m.i)).join('')}</ol></div>`).join('')}</section>`).join('');
 }
 function copyListText(){
-  const {legs}=slipCalc(),hc=houseCheck(legs,UI.cb.book);
+  const {legs}=slipCalc(),hc=houseCheck(legs,UI.cb.book);UI._coh=cohCheck(legs);
   const out=[];
   for(const g of groupLegs(legs)){
     out.push(g.name);
     for(const mm of g.matches){
       out.push(mm.name);
       for(const m of mm.items){const l=m.l,n=hc.notes.get(m.i);
-        out.push(`• ${l.sub?l.sub.name:l.label} (${pct(l.pe)})${n&&n.tr?` → ${n.tr}`:''}${n&&n.warn.length?` ⚠ ${n.warn[0]}`:''}`)}
+        const co=UI._coh&&UI._coh.notes.get(m.i);
+        out.push(`• ${l.sub?l.sub.name:l.label} (${showP(l.pe,pct1(l.pe))})${n&&n.tr?` → ${n.tr}`:''}${n&&n.warn.length?` ⚠ ${n.warn[0]}`:''}${co?` ⚠ ${co[0]}`:''}`)}
       out.push('');
     }
   }
   return out.join('\n').trim()+'\n';
 }
+const subLbl=()=>UI.subUnit==='odd'?`Cuota en ${houseName()}`:`Probabilidad en ${houseName()} (%)`;
+const subHint=()=>UI.subUnit==='odd'?`Escribe la cuota que muestra ${houseName()} para ese mercado (ej. 1.14 o 1,14).`:`Escribe la probabilidad que muestra ${houseName()} para ese mercado.`;
+/* lee lo escrito en «Sustituir»: devuelve la probabilidad y, si se escribió cuota, la cuota */
+function subRead(){const v=$('subprob').value;if(UI.subUnit==='odd'){const c=parseOdd(v);return c>1?{p:1/c,c}:{p:NaN}}return {p:num(v)/100}}
 function legHTML(l,i){
   const editing=UI.subEdit===i;
-  const head=`<span class="lp">${Math.round(l.pe*100)}%</span>`;
+  const head=`<span class="lp">${UI.fmt==='odd'?`${cuo(l.pe)}<small>cuota</small>`:UI.fmt==='both'?`${pct1(l.pe)}<small>cuota ${cuo(l.pe)}</small>`:pct1(l.pe)}</span>`;
   let body;
   if(l.sub){
-    body=`<span class="lt"><span class="subline"><span class="rec">Recomendado: ${esc(l.label)} (${pct(l.p)})</span> <span class="arr">→</span> <b>Usado en Kalshi: ${esc(l.sub.name)} (${pct(l.sub.p)})</b></span>
+    body=`<span class="lt"><span class="subline"><span class="rec">Recomendado: ${esc(l.label)} (${showP(l.p,pct1(l.p))})</span> <span class="arr">→</span> <b>Usado en ${esc(l.sub.h||houseName())}: ${esc(l.sub.name)} (${showP(l.sub.p,pct1(l.sub.p))})</b></span>
       <small>${esc(l.match||'Selección manual')} · el combo baja de ${pctP(l.from)} a ${pctP(l.to)}</small></span>`;
   }else{
     body=`<span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':` · ${combTxt(l.fa)}`}</small></span>`;
@@ -1295,13 +1402,16 @@ function legHTML(l,i){
   const acts=`<span class="lacts"><button type="button" class="lsub" data-subedit="${i}" aria-expanded="${editing}">${l.sub?'Editar':'Sustituir'}</button><button type="button" class="lx" data-rmleg="${i}" aria-label="Quitar">✕</button></span>`;
   const warn=l.sub&&l.weak?`<div class="weak">⚠ Esta sustitución debilita mucho el combo${l.sub.p<.65?` (el sustituto solo tiene ${pct(l.sub.p)})`:''}${l.to<l.from*.75?`: baja el combo un ${Math.round((1-l.to/l.from)*100)}%`:''}. Considera quitar esta selección. <button type="button" class="btn3" data-rmleg="${i}">Quitar y recalcular</button></div>`:'';
   const form=editing?`<div class="subform">
-      <label class="f" for="subname">Mercado que vende Kalshi<input type="text" id="subname" value="${esc(l.sub?l.sub.name:'')}" placeholder="Ej.: Atalanta +1,5 goles"></label>
-      <label class="f" for="subprob">Probabilidad en Kalshi (%)<input type="text" inputmode="decimal" id="subprob" value="${l.sub?Math.round(l.sub.p*1000)/10:''}" placeholder="59"></label>
-      <p class="hint" id="subprev">Escribe la probabilidad que muestra Kalshi para ese mercado.</p>
+      <label class="f" for="subname">Mercado que vende ${esc(houseName())}<input type="text" id="subname" value="${esc(l.sub?l.sub.name:'')}" placeholder="Ej.: Atalanta +1,5 goles"></label>
+      <div class="subunit" role="group" aria-label="Cómo escribes el precio">Escribir como: <button type="button" data-subunit="pct" aria-pressed="${UI.subUnit==='pct'}">Porcentaje (%)</button><button type="button" data-subunit="odd" aria-pressed="${UI.subUnit==='odd'}">Cuota</button></div>
+      <label class="f" for="subprob"><span id="subplbl">${subLbl()}</span><input type="text" inputmode="decimal" id="subprob" value="${l.sub?(UI.subUnit==='odd'?(l.sub.c||cuo(l.sub.p)):Math.round(l.sub.p*1000)/10):''}" placeholder="${UI.subUnit==='odd'?'1.14':'59'}"></label>
+      <p class="hint" id="subprev">${subHint()}</p>
       <div class="subbtns"><button type="button" class="btn2" data-subapply="${i}">Aplicar</button>${l.sub?`<button type="button" class="btn3" data-subclear="${i}">Volver a la recomendación</button>`:''}<button type="button" class="btn3" data-subcancel>Cancelar</button></div></div>`:'';
   const hn=UI._hc&&UI._hc.notes.get(i);
   const house=hn?`${hn.tr?`<div class="housetr">→ ${esc(hn.tr)}</div>`:''}${hn.warn.map(w=>`<div class="housebad">⚠ ${esc(w)}</div>`).join('')}`:'';
-  return `<li class="${l.sub?'hassub':''} ${l.sub&&l.weak?'isweak':''} ${hn&&hn.warn.length?'isweak':''}">${head}${body}${acts}${house}${warn}${form}</li>`;
+  const cn=UI._coh&&UI._coh.notes.get(i);
+  const coh=cn?cn.map(w=>`<div class="cohbad">⚠ ${esc(w)}</div>`).join(''):'';
+  return `<li class="${l.sub?'hassub':''} ${l.sub&&l.weak?'isweak':''} ${(hn&&hn.warn.length)||cn?'isweak':''}">${head}${body}${acts}${house}${coh}${warn}${form}</li>`;
 }
 function paintComboSec(legs,P,corr,Po,steps){
   const el=$('combosec');if(!el)return;
@@ -1311,10 +1421,10 @@ function paintComboSec(legs,P,corr,Po,steps){
   let v='';if(isFinite(stake)&&isFinite(pay)&&stake>0&&pay>stake){const ok=(pay/stake)>=(1/P)*(1+UI.cushion);v=`<span class="cs-v ${ok?'ok':'no'}">${ok?'✓ Tiene valor':'✗ Sin valor'} · pago implica ${pctP(stake/pay)}</span>`}
   el.innerHTML=`<div class="cs-main" style="--pc:var(${pc})"><h2>Mi combo</h2>
     <p class="cs-sent">${esc(comboSentence(legs.length,P))}</p>
-    ${steps&&steps.length?`<p class="cs-subs">${steps.length} ${steps.length===1?'sustitución':'sustituciones'} para Kalshi: el combo pasa de ${pctP(Po)} (recomendado) a ${pctP(P)}.${steps.some(i=>legs[i].weak)?' <b>Hay sustituciones que debilitan mucho el combo.</b>':''}</p>`:''}
-    <div class="cs-legs">${legs.slice(0,12).map(l=>`<span class="cs-leg ${l.sub?'sub':''}"><b>${Math.round(l.pe*100)}%</b> ${esc(l.sub?l.sub.name:l.label)}</span>`).join('')}${legs.length>12?`<span class="cs-leg">+${legs.length-12}</span>`:''}</div>
+    ${steps&&steps.length?`<p class="cs-subs">${steps.length} ${steps.length===1?'sustitución':'sustituciones'} para ${esc(houseName())}: el combo pasa de ${pctP(Po)} (recomendado) a ${pctP(P)}.${steps.some(i=>legs[i].weak)?' <b>Hay sustituciones que debilitan mucho el combo.</b>':''}</p>`:''}
+    <div class="cs-legs">${legs.slice(0,12).map(l=>`<span class="cs-leg ${l.sub?'sub':''}"><b>${showP(l.pe,Math.round(l.pe*100)+'%')}</b> ${esc(l.sub?l.sub.name:l.label)}</span>`).join('')}${legs.length>12?`<span class="cs-leg">+${legs.length-12}</span>`:''}</div>
     ${corr?'<p class="warn2">Hay varias selecciones del mismo partido: están relacionadas.</p>':''}${v}</div>
-    <div class="cs-act"><span class="cs-big" style="color:var(${pc})">${pctP(P)}</span><span class="chip2" style="background:var(${pc})">${prof}</span><button type="button" class="btn2" data-opencombo>Ver y editar</button></div>`;
+    <div class="cs-act"><span class="cs-big" style="color:var(${pc})">${UI.fmt==='odd'?fairF(P):pctP(P)}${UI.fmt==='both'?`<small class="cu" style="display:block;font-size:.38em"> cuota ${fairF(P)}</small>`:''}</span><span class="chip2" style="background:var(${pc})">${prof}</span><button type="button" class="btn2" data-opencombo>Ver y editar</button></div>`;
 }
 /* ---------- Armar combo automático: el usuario elige cuántas líneas y qué tipos de mercado ---------- */
 const CB_TYPES={
@@ -1380,17 +1490,17 @@ function buildCombo(){
       if(d.max!=null&&typeof L==='number'&&L>d.max)return false;
       if(fa==='pp'&&dudosos.has(sd.slice(sd.indexOf('|')+1)))return false;   // jugadores en duda: fuera del sugeridor
       return true}).sort((a,b)=>b[3]-a[3]);
-    return {f,c,used:new Set(),n:0};
+    return {f,c,used:new Set(),sel:[],n:0};
   }).filter(q=>q.c.length);
   const famKey=(fa,sd,L)=>fa==='pp'?'pp|'+sd.slice(sd.indexOf('|')+1):fa==='sc'?'sc|'+L:fa;   // una línea por mercado (o por jugador) en cada partido
   const chosen=[];
   // ronda a ronda: primero lo mejor de cada partido (partidos distintos), luego la siguiente opción de cada uno
   while(chosen.length<N){
     const round=[];
-    for(const q of queues){if(q.n>=PER)continue;const x=q.c.find(m=>!q.used.has(famKey(m[0],m[1],m[2])));if(x)round.push({q,x})}
+    for(const q of queues){if(q.n>=PER)continue;const x=q.c.find(m=>!q.used.has(famKey(m[0],m[1],m[2]))&&!q.sel.some(o=>cohRel(m,o)));if(x)round.push({q,x})}
     if(!round.length)break;
     round.sort((a,b)=>b.x[3]-a.x[3]);
-    for(const {q,x} of round){if(chosen.length>=N)break;q.used.add(famKey(x[0],x[1],x[2]));q.n++;chosen.push({f:q.f,x})}
+    for(const {q,x} of round){if(chosen.length>=N)break;q.used.add(famKey(x[0],x[1],x[2]));q.sel.push(x);q.n++;chosen.push({f:q.f,x})}
   }
   if(!chosen.length){say('No hay mercados de los tipos elegidos en las ligas marcadas con esos filtros. Prueba a marcar más ligas o tipos, quitar el mínimo o cambiar el filtro de Día.',true);return}
   SLIP=chosen.map(({f,x})=>({id:legKey(keyOf(f),x[0],x[1],x[2]),k:keyOf(f),fa:x[0],s:x[1],L:x[2],p:x[3],label:label(f,x[0],x[1],x[2]),match:f.h+' – '+f.a,t:f.t,lg:SPORT_LABEL(f)}));
@@ -1408,12 +1518,18 @@ document.addEventListener('click',e=>{
   const ad=e.target.closest('[data-add]');if(ad){const [k,fa,s,L]=JSON.parse(ad.dataset.add);toggleLeg(k,fa,s,L);return}
   if(e.target.closest('[data-slipclose]')){UI.slipOpen=false;paintSlip();return}
   const rm=e.target.closest('[data-rmleg]');if(rm){SLIP.splice(+rm.dataset.rmleg,1);UI.subEdit=null;saveSlip();paintSlip();if(UI.sel)renderDetail();return}
-  const se=e.target.closest('[data-subedit]');if(se){const i=+se.dataset.subedit;UI.subEdit=UI.subEdit===i?null:i;paintSlip();const n=$('subname');if(n)n.focus();return}
+  const se=e.target.closest('[data-subedit]');if(se){const i=+se.dataset.subedit;UI.subEdit=UI.subEdit===i?null:i;
+    if(UI.subEdit!=null){const sb=SLIP[i]&&SLIP[i].sub;UI.subUnit=sb?(sb.c?'odd':'pct'):(UI.cb.book==='betplay'?'odd':'pct')}paintSlip();const n=$('subname');if(n)n.focus();return}
   if(e.target.closest('[data-subcancel]')){UI.subEdit=null;paintSlip();return}
   const sc=e.target.closest('[data-subclear]');if(sc){delete SLIP[+sc.dataset.subclear].sub;UI.subEdit=null;saveSlip();paintSlip();return}
-  const sa=e.target.closest('[data-subapply]');if(sa){const i=+sa.dataset.subapply,name=$('subname').value.trim(),p=num($('subprob').value)/100;
-    if(!name||!(p>0&&p<1)){$('subprev').textContent='Escribe el nombre del mercado y una probabilidad entre 1 y 99.';$('subprev').classList.add('err');return}
-    SLIP[i].sub={name,p};UI.subEdit=null;saveSlip();paintSlip();return}
+  const sa=e.target.closest('[data-subapply]');if(sa){const i=+sa.dataset.subapply,name=$('subname').value.trim(),r=subRead(),p=r.p;
+    if(!name||!(p>0&&p<1)){$('subprev').textContent=UI.subUnit==='odd'?'Escribe el nombre del mercado y una cuota mayor que 1 (ej. 1.14).':'Escribe el nombre del mercado y una probabilidad entre 1 y 99.';$('subprev').classList.add('err');return}
+    SLIP[i].sub={name,p,h:houseName()};if(r.c)SLIP[i].sub.c=String($('subprob').value).trim().replace(',','.');UI.subEdit=null;saveSlip();paintSlip();return}
+  const su=e.target.closest('[data-subunit]');if(su){const u=su.dataset.subunit;if(u===UI.subUnit)return;const old=subRead();UI.subUnit=u;
+    document.querySelectorAll('[data-subunit]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.subunit===u));
+    const inp=$('subprob');$('subplbl').textContent=subLbl();inp.placeholder=u==='odd'?'1.14':'59';
+    if(old.p>0&&old.p<1)inp.value=u==='odd'?cuo(old.p):String(Math.round(old.p*1000)/10).replace('.',',');
+    inp.dispatchEvent(new Event('input',{bubbles:true}));return}
   if(e.target.closest('[data-clear]')){SLIP=[];saveSlip();paintSlip();if(UI.sel)renderDetail();return}
   if(e.target.closest('[data-suggest]')){UI.slipOpen=true;UI.cb.open=true;paintSlip();const b=$('builder');if(b)b.scrollIntoView({block:'start'});return}
   if(e.target.closest('[data-build]')){buildCombo();return}
@@ -1433,9 +1549,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='subprob'||e.target.id==='subname'){const i=UI.subEdit;const pv=$('subprev');if(i==null||!pv)return;
-    const p=num($('subprob').value)/100,{legs,P}=slipCalc(),l=legs[i];
-    if(p>0&&p<1&&l){const np=P/l.pe*p;pv.classList.remove('err');pv.textContent=`Vista previa: el combo pasaría de ${pctP(P)} a ${pctP(np)}${p<.65||np<P*.75?' (sustitución débil)':''}.`}
-    else pv.textContent='Escribe la probabilidad que muestra Kalshi para ese mercado.';return}
+    const p=subRead().p,{legs,P}=slipCalc(),l=legs[i];
+    if(p>0&&p<1&&l){const np=P/l.pe*p;pv.classList.remove('err');
+      pv.textContent=(UI.subUnit==='odd'?`${String($('subprob').value).trim().replace(',','.')} = ${pct1(p)}. `:`${pct1(p)} = cuota ${cuo(p)}. `)+`Vista previa: el combo pasaría de ${pctP(P)} a ${pctP(np)}${p<.65||np<P*.75?' (sustitución débil)':''}.`}
+    else pv.textContent=subHint();return}
   if(e.target.id==='stake'||e.target.id==='pay'){SLIPIN[e.target.id]=e.target.value;saveSlip();
     const pos=e.target.selectionStart,id=e.target.id;paintSlip();const el=$(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}
 });
