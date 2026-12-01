@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pizarra de Póker</title>
+<meta name="description" content="Herramienta de estudio de póker: equity, pot odds, outs y rangos para Texas Hold'em y Omaha PLO5. Entrada manual de cartas. +18.">
+<link rel="icon" type="image/png" href="icons/pz2-192.png">
+<link rel="apple-touch-icon" href="icons/pz2-apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap">
+<meta name="theme-color" content="#04301D">
+<script>try{var t=localStorage.getItem('pizarra-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{
+  --bg:#EEF3EF; --surface:#FFFFFF; --ink:#101A14; --muted:#56635B; --line:#DCE5DF; --soft:#E9F0EB;
+  --felt:#0B7A4B; --felt-deep:#04301D; --pop:#FFC531; --pop-ink:#1D1600;
+  --good:#12A150; --bad:#E5484D; --tie:#E8A100; --info:#2F6BFF;
+  --s-s:#111827; --s-h:#D92D3A; --s-d:#2563EB; --s-c:#0F8A47;
+  --card:#FFFFFF; --card-line:#CBD5CF;
+  --f-display:"Barlow Condensed","Arial Narrow",Impact,system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#07120C; --surface:#0F1E16; --ink:#E9F2EC; --muted:#9AB0A3; --line:#21362A; --soft:#16291F;
+  --felt:#27C27A; --good:#34D27B; --bad:#FF6B6F; --tie:#FFB938; --info:#6E9BFF;
+  --s-s:#E9F2EC; --s-h:#FF6B74; --s-d:#6E9BFF; --s-c:#3FD68A;
+  --card:#15271D; --card-line:#2C4637; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#07120C; --surface:#0F1E16; --ink:#E9F2EC; --muted:#9AB0A3; --line:#21362A; --soft:#16291F;
+  --felt:#27C27A; --good:#34D27B; --bad:#FF6B6F; --tie:#FFB938; --info:#6E9BFF;
+  --s-s:#E9F2EC; --s-h:#FF6B74; --s-d:#6E9BFF; --s-c:#3FD68A;
+  --card:#15271D; --card-line:#2C4637; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+
+/* cabecera */
+header{position:relative;overflow:hidden;color:#fff;padding-top:env(safe-area-inset-top,0px);
+  background:linear-gradient(115deg,var(--felt-deep) 0%,#0B7A4B 72%,#3E9B4A 100%)}
+header::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-55deg,rgba(255,255,255,.06) 0 14px,transparent 14px 34px);pointer-events:none}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--pop) 0 33%,#fff 33% 35%,var(--felt-deep) 35%)}
+header .wrap{position:relative;padding-block:22px 26px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.eyebrow{display:inline-flex;background:var(--pop);color:var(--pop-ink);font-family:var(--f-display);font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.08em;font-size:.85rem;padding:3px 12px;transform:skewX(-12deg)}
+.eyebrow i{transform:skewX(12deg);font-style:normal}
+.tbtn{background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:4px 10px;font-size:.85rem;font-weight:600}
+h1{font-family:var(--f-display);font-weight:900;font-style:italic;font-size:clamp(2.5rem,11vw,4rem);line-height:.9;margin:4px 0 0;text-transform:uppercase;text-shadow:0 3px 0 rgba(0,0,0,.2)}
+header p{margin:0;color:rgba(255,255,255,.9);font-weight:500}
+.back{color:#fff;font-size:.85rem;opacity:.85}
+
+/* modo */
+.modo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.modo button{background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.28);color:#fff;border-radius:10px;padding:10px 8px;transform:skewX(-10deg)}
+.modo button>span{display:block;transform:skewX(10deg);font-family:var(--f-display);font-weight:800;font-style:italic;text-transform:uppercase;font-size:1.35rem;line-height:1}
+.modo button small{display:block;transform:skewX(10deg);font-size:.75rem;opacity:.85;font-weight:600}
+.modo button[aria-pressed="true"]{background:#fff;color:var(--felt-deep);border-color:#fff}
+
+main .wrap{display:flex;flex-direction:column;gap:18px;padding-block:18px 28px}
+section.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 10px 30px -20px rgba(0,40,20,.4)}
+h2{font-family:var(--f-display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:1.65rem;line-height:1;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--felt);color:#fff;font-size:1.1rem;font-style:normal;flex:none}
+.sub{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.lbl{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:12px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lbl button{font-size:.8rem;text-transform:none;letter-spacing:0;background:none;border:0;color:var(--felt);font-weight:700;padding:2px 4px}
+
+/* ranuras de cartas */
+.slots{display:flex;gap:6px;flex-wrap:wrap}
+.slot{width:52px;height:70px;border-radius:9px;border:2px dashed var(--card-line);background:var(--soft);display:grid;place-items:center;padding:0;position:relative;flex:none}
+.slot.lleno{border:1px solid var(--card-line);background:var(--card);box-shadow:0 2px 0 var(--card-line)}
+.slot.activo{border:3px solid var(--pop);box-shadow:0 0 0 3px color-mix(in srgb,var(--pop) 35%,transparent)}
+.slot .r{font-family:var(--f-display);font-weight:800;font-size:1.7rem;line-height:.95}
+.slot .p{font-size:1.25rem;line-height:1}
+.slot .in{display:flex;flex-direction:column;align-items:center}
+.slot .vacio{font-size:.7rem;color:var(--muted);font-weight:600;text-align:center;line-height:1.1}
+.sep{width:6px}
+.p-s{color:var(--s-s)}.p-h{color:var(--s-h)}.p-d{color:var(--s-d)}.p-c{color:var(--s-c)}
+
+/* selector */
+.picker{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.palos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.palos button{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:6px 0;font-size:1.6rem;line-height:1.1}
+.palos button[aria-pressed="true"]{border-color:currentColor;background:color-mix(in srgb,currentColor 12%,var(--card));box-shadow:inset 0 0 0 1px currentColor}
+.rangos{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.rangos button{border:1px solid var(--card-line);background:var(--card);border-radius:9px;height:50px;font-family:var(--f-display);font-weight:800;font-size:1.6rem;box-shadow:0 2px 0 var(--card-line)}
+.rangos button:disabled{opacity:.22;cursor:not-allowed;box-shadow:none}
+.pista{font-size:.82rem;color:var(--muted);margin:8px 0 0}
+
+/* rivales y botón */
+.fila{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--soft);font-size:1.5rem;font-weight:700}
+.stepper output{font-family:var(--f-display);font-weight:900;font-size:2.4rem;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px;background:var(--felt);color:#fff;font-family:var(--f-display);font-weight:900;font-style:italic;font-size:1.5rem;text-transform:uppercase;letter-spacing:.02em;margin-top:14px}
+.btn:disabled{opacity:.5;cursor:wait}
+
+/* resultados */
+.big{font-family:var(--f-display);font-weight:900;font-style:italic;font-size:4.2rem;line-height:.9;font-variant-numeric:tabular-nums}
+.res{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.frase{font-size:1.15rem;font-weight:600;margin:0}
+.barra{display:flex;height:18px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.barra i{display:block;height:100%}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tres div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.tres b{display:block;font-family:var(--f-display);font-weight:900;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.tres span{font-size:.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.meta{font-size:.8rem;color:var(--muted);margin:0}
+.msg{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.92rem;margin:12px 0 0}
+.msg.err{background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--ink)}
+
+/* pot odds */
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo span{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.campo input{font:inherit;font-family:var(--f-display);font-weight:800;font-size:1.8rem;width:100%;min-width:0;border:2px solid var(--line);background:var(--soft);color:var(--ink);border-radius:12px;padding:6px 10px}
+.veredicto{border-radius:14px;padding:12px 14px;margin-top:12px;border:2px solid}
+.veredicto.si{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.veredicto.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.veredicto .t{font-family:var(--f-display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:1.7rem;line-height:1}
+.veredicto.si .t{color:var(--good)}.veredicto.no .t{color:var(--bad)}
+.veredicto p{margin:6px 0 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cmp div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.cmp b{display:block;font-family:var(--f-display);font-weight:900;font-size:2.2rem;line-height:1}
+.cmp span{font-size:.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+table.subidas{width:100%;border-collapse:collapse;margin-top:6px;font-size:.95rem}
+table.subidas th,table.subidas td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.subidas th{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+table.subidas td b{font-family:var(--f-display);font-size:1.3rem}
+
+/* outs */
+.proy{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.proy .it{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:8px 12px}
+.proy .it b{font-family:var(--f-display);font-weight:900;font-size:1.9rem;line-height:1}
+.proy .it small{display:block;color:var(--muted);font-size:.8rem}
+.minis{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.mini{font-family:var(--f-display);font-weight:800;font-size:.95rem;background:var(--card);border:1px solid var(--card-line);border-radius:5px;padding:0 4px;line-height:1.35}
+.reglas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.reglas div{border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.reglas b{display:block;font-family:var(--f-display);font-weight:900;font-size:2.3rem;line-height:1}
+.reglas span{font-size:.8rem;color:var(--muted)}
+
+/* rangos */
+.pos{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pos button{flex:none;border:2px solid var(--line);background:var(--soft);border-radius:10px;padding:6px 12px;font-family:var(--f-display);font-weight:800;font-size:1.2rem}
+.pos button[aria-pressed="true"]{background:var(--felt);border-color:var(--felt);color:#fff}
+.grid13{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;margin-top:10px}
+.grid13 div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(.5rem,2.3vw,.8rem);font-weight:700;border-radius:3px;background:var(--soft);color:var(--muted);letter-spacing:-.03em;overflow:hidden}
+.grid13 div.on{background:color-mix(in srgb,var(--felt) 72%,var(--surface));color:#fff}
+.grid13 div.top{background:var(--felt-deep);color:var(--pop)}
+:root[data-theme="dark"] .grid13 div.top{background:#0B7A4B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .grid13 div.top{background:#0B7A4B}}
+.grid13 div.yo{outline:3px solid var(--pop);outline-offset:-1px;position:relative;z-index:1}
+.leyenda{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:8px}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.medidor{height:16px;border-radius:99px;background:linear-gradient(90deg,var(--bad),var(--tie) 50%,var(--good));position:relative;margin:10px 0 4px}
+.medidor i{position:absolute;top:-5px;width:6px;height:26px;border-radius:3px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--surface)}
+ul.lista{margin:6px 0 0;padding-left:20px}
+ul.lista li{margin:3px 0}
+.dos{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+@media (min-width:600px){.dos{grid-template-columns:1fr 1fr}}
+.dos>div{border-radius:12px;padding:10px 12px;background:var(--soft)}
+.dos h3{margin:0;font-size:1rem}
+.ok{color:var(--good)}.ko{color:var(--bad)}
+
+/* aviso siempre visible */
+.aviso{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1D1600;color:#FFE7A3;border-top:3px solid var(--pop);
+  padding:8px max(16px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));font-size:.82rem;line-height:1.3;text-align:center;font-weight:600}
+.aviso b{color:var(--pop)}
+footer{color:var(--muted);font-size:.82rem;text-align:center;padding:0 16px 20px}
+</style>
+</head>
+<body>
+<div class="aviso" role="note"><b>Herramienta de estudio.</b> No usar durante partidas en línea. <b>+18</b>, juego responsable.</div>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <span class="eyebrow"><i>Entrenamiento · solo estudio</i></span>
+      <button class="tbtn" id="tema" type="button" aria-label="Cambiar tema claro u oscuro">◐ Tema</button>
+    </div>
+    <h1>Pizarra de Póker</h1>
+    <p>Equity, pot odds, outs y rangos. Tú pones las cartas a mano; la app no se conecta a ninguna mesa.</p>
+    <div class="modo" role="group" aria-label="Modo de juego">
+      <button type="button" data-modo="holdem" aria-pressed="true"><span>Texas Hold'em</span><small>2 cartas propias</small></button>
+      <button type="button" data-modo="plo5" aria-pressed="false"><span>Omaha PLO5</span><small>5 cartas · usa 2 + 3</small></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <!-- CARTAS -->
+  <section class="box" id="cartas">
+    <h2><span class="num">♠</span>Tus cartas</h2>
+    <p class="sub" id="regla-modo"></p>
+    <div class="lbl"><span>Tu mano</span><button type="button" id="limpiar-mano">Borrar</button></div>
+    <div class="slots" id="slots-mano"></div>
+    <div class="lbl"><span>Board (0 a 5 cartas)</span><button type="button" id="limpiar-board">Borrar</button></div>
+    <div class="slots" id="slots-board"></div>
+    <div class="picker">
+      <div class="palos" role="group" aria-label="Palo" id="palos"></div>
+      <div class="rangos" id="rangos" aria-label="Valor de la carta"></div>
+      <p class="pista">Elige el palo y toca el valor: la carta va al hueco marcado en amarillo. Toca una carta puesta para quitarla.</p>
+    </div>
+  </section>
+
+  <!-- 1 EQUITY -->
+  <section class="box" id="equity">
+    <h2><span class="num">1</span>Calculadora de equity</h2>
+    <p class="sub">Simula miles de repartos al azar contra rivales con cartas desconocidas.</p>
+    <div class="fila">
+      <div><div class="lbl" style="margin:0">Rivales</div><span class="meta" id="max-riv"></span></div>
+      <div class="stepper">
+        <button type="button" id="riv-menos" aria-label="Menos rivales">−</button>
+        <output id="rivales" aria-live="polite">1</output>
+        <button type="button" id="riv-mas" aria-label="Más rivales">+</button>
+      </div>
+    </div>
+    <button class="btn" id="calcular" type="button">Calcular equity</button>
+    <div class="msg" id="eq-msg" hidden></div>
+    <div class="res" id="eq-res" hidden aria-live="polite">
+      <div class="fila" style="align-items:flex-end">
+        <div><div class="lbl" style="margin:0">Tu equity</div><div class="big" id="eq-big">–</div></div>
+        <p class="meta" id="eq-meta" style="text-align:right"></p>
+      </div>
+      <p class="frase" id="eq-frase"></p>
+      <div class="barra" aria-hidden="true"><i id="b-win" style="background:var(--good)"></i><i id="b-tie" style="background:var(--tie)"></i><i id="b-lose" style="background:var(--bad)"></i></div>
+      <div class="tres">
+        <div><span>Ganar</span><b class="ok" id="eq-win">–</b></div>
+        <div><span>Empatar</span><b style="color:var(--tie)" id="eq-tie">–</b></div>
+        <div><span>Perder</span><b class="ko" id="eq-lose">–</b></div>
+      </div>
+      <p class="meta">La equity suma lo que ganas más tu parte de los empates. Los rivales llevan cartas al azar (no un rango concreto), así que es una guía, no una garantía.</p>
+    </div>
+  </section>
+
+  <!-- 2 POT ODDS -->
+  <section class="box" id="potodds">
+    <h2><span class="num">2</span>Pot odds</h2>
+    <p class="sub">¿Merece la pena pagar? Compara lo que necesitas ganar con lo que ganas.</p>
+    <div class="campos">
+      <label class="campo"><span>Pozo ($)</span><input id="pozo" type="number" inputmode="decimal" min="0" step="any" value="100"></label>
+      <label class="campo"><span>Tienes que pagar ($)</span><input id="pago" type="number" inputmode="decimal" min="0" step="any" value="25"></label>
+    </div>
+    <label class="campo" style="margin-top:10px"><span>Tu equity (%) — se rellena al calcular</span><input id="eq-manual" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="Calcula arriba o escríbela"></label>
+    <div id="po-res"></div>
+    <div class="lbl" style="margin-top:16px">Si prefieres subir: tamaños sugeridos</div>
+    <table class="subidas"><thead><tr><th>Subida</th><th>Cantidad</th><th>El rival necesita</th></tr></thead><tbody id="subidas"></tbody></table>
+    <p class="meta" style="margin-top:6px">"El rival necesita" es la equity mínima que le hace falta para pagarte esa apuesta.</p>
+  </section>
+
+  <!-- 3 OUTS -->
+  <section class="box" id="outs">
+    <h2><span class="num">3</span>Contador de outs</h2>
+    <p class="sub">Pon tu mano y un flop (3 cartas) o turn (4). Cuenta las cartas que mejoran tu jugada.</p>
+    <div id="outs-res"><p class="msg">Necesitas tu mano completa y 3 o 4 cartas en el board.</p></div>
+  </section>
+
+  <!-- 4 RANGOS -->
+  <section class="box" id="rangos-sec">
+    <h2><span class="num">4</span>Rangos por posición</h2>
+    <div id="rangos-holdem">
+      <p class="sub">Manos con las que abrir (subir el primero) en mesa de 6 jugadores. Guía de estudio, no una regla fija.</p>
+      <div class="pos" role="group" aria-label="Posición" id="posiciones"></div>
+      <p class="msg" id="pos-info" style="margin-top:10px"></p>
+      <div class="grid13" id="grid13" role="img" aria-label="Tabla de manos iniciales"></div>
+      <div class="leyenda"><span><i style="background:var(--felt-deep)"></i>Premium</span><span><i style="background:color-mix(in srgb,var(--felt) 72%,var(--surface))"></i>Jugar</span><span><i style="background:var(--soft);border:1px solid var(--line)"></i>Tirar</span><span><i style="outline:2px solid var(--pop);background:none"></i>Tu mano</span></div>
+      <p class="meta" style="margin-top:6px">Arriba a la derecha, manos del mismo palo (s); abajo a la izquierda, de distinto palo (o); en la diagonal, parejas.</p>
+    </div>
+    <div id="rangos-plo5" hidden>
+      <p class="sub">Puntuación de fuerza inicial de tu mano (0–100), orientativa.</p>
+      <div id="plo-score"><p class="msg">Pon tus 5 cartas para ver la puntuación.</p></div>
+      <div class="dos">
+        <div><h3 class="ok">Manos fuertes</h3><ul class="lista">
+          <li><b>Ases suited</b>: A con otra carta de su palo → proyecto de color máximo (nut flush).</li>
+          <li><b>Doble suited</b>: dos parejas de palos (ej. A♠K♠ + J♥T♥).</li>
+          <li><b>Rundowns</b>: 4–5 cartas seguidas (ej. J T 9 8 7) → muchas escaleras.</li>
+          <li><b>Parejas altas con apoyo</b>: AA o KK con cartas conectadas y suited.</li>
+          <li>Todas las cartas trabajan juntas; ninguna queda suelta.</li>
+        </ul></div>
+        <div><h3 class="ko">Manos débiles</h3><ul class="lista">
+          <li><b>Tríos o póker en la mano</b>: tiras cartas útiles (solo usas 2).</li>
+          <li><b>Rainbow desconectado</b>: sin color ni escalera.</li>
+          <li><b>4–5 del mismo palo</b>: quedan muy pocos outs de color.</li>
+          <li><b>Cartas bajas</b>: hacen escaleras y colores que no son los mejores.</li>
+          <li><b>Cartas sueltas</b> (danglers) que no conectan con el resto.</li>
+        </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="meta" style="text-align:center">Esta herramienta no promete ganancias. El póker tiene varianza: puedes tomar la decisión correcta y perder la mano. Si el juego deja de ser diversión, para y pide ayuda.</p>
+</div>
+</main>
+<footer><a href="./" style="color:inherit">← Volver a la Pizarra de Pronósticos</a></footer>
+
+<script id="motor">
+/* Motor de póker: evaluación de manos, Monte Carlo, outs y puntuación PLO5.
+   Cartas: número 0..51 → rango = c >> 2 (0 = 2 … 12 = A), palo = c & 3. */
+var Motor = (function () {
+  'use strict';
+  var N = 8192;
+  var POP = new Uint8Array(N), HIGH = new Int8Array(N), STR = new Int8Array(N);
+  var TOP = [null, new Uint16Array(N), new Uint16Array(N), new Uint16Array(N), new Uint16Array(N), new Uint16Array(N)];
+  (function () {
+    for (var m = 1; m < N; m++) {
+      POP[m] = POP[m >> 1] + (m & 1);
+      HIGH[m] = 31 - Math.clz32(m);
+      // escalera más alta contenida (rango de la carta alta), -1 si no hay
+      var s = -1;
+      for (var h = 12; h >= 4; h--) { var w = 31 << (h - 4); if ((m & w) === w) { s = h; break; } }
+      if (s < 0 && (m & 0x100F) === 0x100F) s = 3; // A-2-3-4-5
+      STR[m] = s;
+      for (var k = 1; k <= 5; k++) {
+        var x = m;
+        while (POP[x] > k) x &= x - 1; // quita la carta más baja
+        TOP[k][m] = x;
+      }
+    }
+    HIGH[0] = -1; STR[0] = -1;
+  })();
+
+  var B = 8192; // 2^13
+  var CAT = 67108864; // 2^26
+  // Categorías: 0 carta alta, 1 pareja, 2 doble pareja, 3 trío, 4 escalera, 5 color, 6 full, 7 póker, 8 escalera de color
+
+  // Evalúa n cartas (5 a 7) del array a partir de la posición 0. Devuelve un entero: mayor = mejor.
+  function evalN(c, n) {
+    var m1 = 0, m2 = 0, m3 = 0, m4 = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    for (var i = 0; i < n; i++) {
+      var x = c[i], b = 1 << (x >> 2);
+      m4 |= m3 & b; m3 |= m2 & b; m2 |= m1 & b; m1 |= b;
+      switch (x & 3) { case 0: s0 |= b; break; case 1: s1 |= b; break; case 2: s2 |= b; break; default: s3 |= b; }
+    }
+    var f = POP[s0] >= 5 ? s0 : POP[s1] >= 5 ? s1 : POP[s2] >= 5 ? s2 : POP[s3] >= 5 ? s3 : 0;
+    if (f) { var sf = STR[f]; if (sf >= 0) return 8 * CAT + sf; }
+    if (m4) return 7 * CAT + m4 * B + TOP[1][m1 & ~m4];
+    if (m3) {
+      var t = 1 << HIGH[m3], p = m2 & ~t;
+      if (p) return 6 * CAT + t * B + (1 << HIGH[p]);
+    }
+    if (f) return 5 * CAT + TOP[5][f];
+    var st = STR[m1];
+    if (st >= 0) return 4 * CAT + st;
+    if (m3) return 3 * CAT + m3 * B + TOP[2][m1 & ~m3];
+    if (m2) {
+      if (POP[m2] >= 2) { var tp = TOP[2][m2]; return 2 * CAT + tp * B + TOP[1][m1 & ~tp]; }
+      return CAT + m2 * B + TOP[3][m1 & ~m2];
+    }
+    return TOP[5][m1];
+  }
+
+  // 5 cartas sueltas (ruta rápida para Omaha)
+  function eval5(a, b, c, d, e) {
+    var ba = 1 << (a >> 2), bb = 1 << (b >> 2), bc = 1 << (c >> 2), bd = 1 << (d >> 2), be = 1 << (e >> 2);
+    var m1 = ba | bb | bc | bd | be;
+    var flush = ((a & 3) === (b & 3)) && ((a & 3) === (c & 3)) && ((a & 3) === (d & 3)) && ((a & 3) === (e & 3));
+    if (POP[m1] === 5) {
+      var st = STR[m1];
+      if (flush) return st >= 0 ? 8 * CAT + st : 5 * CAT + m1;
+      return st >= 0 ? 4 * CAT + st : m1;
+    }
+    var m2 = 0, m3 = 0, m4 = 0, m = ba;
+    m2 |= m & bb; m |= bb;
+    m3 |= m2 & bc; m2 |= m & bc; m |= bc;
+    m4 |= m3 & bd; m3 |= m2 & bd; m2 |= m & bd; m |= bd;
+    m4 |= m3 & be; m3 |= m2 & be; m2 |= m & be;
+    if (m4) return 7 * CAT + m4 * B + (m1 & ~m4);
+    if (m3) {
+      var p = m2 & ~m3;
+      if (p) return 6 * CAT + m3 * B + p;
+      return 3 * CAT + m3 * B + (m1 & ~m3);
+    }
+    if (POP[m2] === 2) return 2 * CAT + m2 * B + (m1 & ~m2);
+    return CAT + m2 * B + (m1 & ~m2);
+  }
+
+  var PAIRS5 = [], TRIPS5 = [];
+  for (var i = 0; i < 5; i++) for (var j = i + 1; j < 5; j++) {
+    PAIRS5.push([i, j]);
+    for (var k = j + 1; k < 5; k++) TRIPS5.push([i, j, k]);
+  }
+
+  // Omaha: exactamente 2 de la mano (h[off..off+hn)) y 3 del board (5 cartas)
+  function evalOmaha(h, off, hn, bd) {
+    var best = -1, nb = TRIPS5.length, t, x, y, a, bq, c, v, i, j;
+    for (i = 0; i < hn; i++) for (j = i + 1; j < hn; j++) {
+      x = h[off + i]; y = h[off + j];
+      for (t = 0; t < nb; t++) {
+        a = bd[TRIPS5[t][0]]; bq = bd[TRIPS5[t][1]]; c = bd[TRIPS5[t][2]];
+        v = eval5(x, y, a, bq, c);
+        if (v > best) best = v;
+      }
+    }
+    return best;
+  }
+
+  var tmp7 = new Int32Array(7);
+  function evalHoldem(h, off, bd) {
+    tmp7[0] = h[off]; tmp7[1] = h[off + 1];
+    tmp7[2] = bd[0]; tmp7[3] = bd[1]; tmp7[4] = bd[2]; tmp7[5] = bd[3]; tmp7[6] = bd[4];
+    return evalN(tmp7, 7);
+  }
+
+  // Mejor mano con un board de 3 a 5 cartas (para mostrar y contar outs)
+  function mejor(modo, mano, board) {
+    if (modo === 'holdem') { var all = mano.concat(board); return evalN(all, all.length); }
+    var best = -1, n = board.length;
+    for (var i = 0; i < mano.length; i++) for (var j = i + 1; j < mano.length; j++)
+      for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) for (var c = b + 1; c < n; c++) {
+        var v = eval5(mano[i], mano[j], board[a], board[b], board[c]);
+        if (v > best) best = v;
+      }
+    return best;
+  }
+
+  function categoria(v) { return Math.floor(v / CAT); }
+
+  // xorshift rápido
+  var seed = (Date.now() ^ 0x9E3779B9) >>> 0 || 1;
+  function rnd() { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed; }
+
+  // Monte Carlo. Devuelve {win, tie, lose, equity} en fracciones.
+  function simular(modo, mano, board, rivales, iteraciones) {
+    var hn = modo === 'holdem' ? 2 : 5;
+    var usadas = new Uint8Array(52), i;
+    mano.forEach(function (c) { usadas[c] = 1; });
+    board.forEach(function (c) { usadas[c] = 1; });
+    var mazo = new Int32Array(52 - mano.length - board.length), n = 0;
+    for (i = 0; i < 52; i++) if (!usadas[i]) mazo[n++] = i;
+    var faltan = 5 - board.length, necesito = faltan + rivales * hn;
+    if (necesito > n) throw new Error('No hay cartas suficientes para tantos rivales.');
+    var bd = new Int32Array(5), hm = new Int32Array(hn), hr = new Int32Array(rivales * hn);
+    for (i = 0; i < hn; i++) hm[i] = mano[i];
+    for (i = 0; i < board.length; i++) bd[i] = board[i];
+    var gana = 0, empata = 0, pierde = 0, eq = 0;
+    for (var it = 0; it < iteraciones; it++) {
+      // Fisher-Yates parcial
+      for (i = 0; i < necesito; i++) {
+        var r = i + (rnd() % (n - i)), t = mazo[i]; mazo[i] = mazo[r]; mazo[r] = t;
+      }
+      var p = 0;
+      for (i = board.length; i < 5; i++) bd[i] = mazo[p++];
+      for (i = 0; i < rivales * hn; i++) hr[i] = mazo[p++];
+      var yo = modo === 'holdem' ? evalHoldem(hm, 0, bd) : evalOmaha(hm, 0, 5, bd);
+      var mejorRival = -1, empates = 0, perdi = false;
+      for (var rv = 0; rv < rivales; rv++) {
+        var v = modo === 'holdem' ? evalHoldem(hr, rv * hn, bd) : evalOmaha(hr, rv * hn, 5, bd);
+        if (v > yo) { perdi = true; break; }
+        if (v === yo) empates++;
+      }
+      if (perdi) pierde++;
+      else if (empates) { empata++; eq += 1 / (empates + 1); }
+      else { gana++; eq += 1; }
+    }
+    return { win: gana / iteraciones, tie: empata / iteraciones, lose: pierde / iteraciones, equity: eq / iteraciones, n: iteraciones };
+  }
+
+  var NOMBRES = ['Carta alta', 'Pareja', 'Doble pareja', 'Trío', 'Escalera', 'Color', 'Full', 'Póker', 'Escalera de color'];
+
+  // Outs: prueba cada carta que no se ve y mira a qué categoría sube la mano.
+  function outs(modo, mano, board) {
+    var usadas = new Uint8Array(52);
+    mano.concat(board).forEach(function (c) { usadas[c] = 1; });
+    var actual = mejor(modo, mano, board), catA = categoria(actual);
+    var porCat = {}, lista = [], vistas = 0;
+    for (var c = 0; c < 52; c++) {
+      if (usadas[c]) continue;
+      vistas++;
+      var nb = board.concat([c]);
+      var v = mejor(modo, mano, nb), cat = categoria(v);
+      if (cat <= catA) continue;
+      // si en el river el board solo ya da esa jugada, la tienen todos: no cuenta
+      if (nb.length === 5 && modo === 'holdem' && categoria(evalN(nb, 5)) >= cat) continue;
+      (porCat[cat] = porCat[cat] || []).push(c);
+      lista.push({ c: c, cat: cat });
+    }
+    return { actual: actual, catActual: catA, porCat: porCat, lista: lista, noVistas: vistas };
+  }
+
+  // Puntuación inicial PLO5 (0–100). Heurística orientativa.
+  function puntuarPLO5(mano) {
+    var r = mano.map(function (c) { return c >> 2; }), s = mano.map(function (c) { return c & 3; });
+    var raw = 0, pros = [], contras = [];
+    // cartas altas
+    var alto = r.reduce(function (a, x) { return a + x; }, 0);
+    raw += alto / 60 * 22;
+    var cuentaR = {}; r.forEach(function (x) { cuentaR[x] = (cuentaR[x] || 0) + 1; });
+    var VALP = { 12: 16, 11: 12, 10: 10, 9: 8, 8: 7 };
+    Object.keys(cuentaR).forEach(function (k) {
+      var x = +k, n = cuentaR[k], nom = RANGOS[x];
+      if (n === 2) { var v = VALP[x] || (x >= 5 ? 5 : 3); raw += v; if (x >= 10) pros.push('Pareja alta (' + nom + nom + ')'); }
+      else if (n === 3) { raw -= 8; contras.push('Trío en la mano (' + nom + nom + nom + '): pierdes una carta útil'); }
+      else if (n === 4) { raw -= 22; contras.push('Cuatro cartas iguales: mano casi muerta'); }
+    });
+    // palos
+    var cuentaS = [0, 0, 0, 0]; s.forEach(function (x) { cuentaS[x]++; });
+    var dobles = 0;
+    for (var p = 0; p < 4; p++) {
+      var n = cuentaS[p]; if (n < 2) continue;
+      var alta = -1; for (var i = 0; i < 5; i++) if (s[i] === p && r[i] > alta) alta = r[i];
+      var base = alta === 12 ? 9 : alta === 11 ? 6 : alta >= 9 ? 4 : 3;
+      if (n === 2) { raw += base; dobles++; }
+      else if (n === 3) { raw += base - 1; dobles++; contras.push('Tres cartas del mismo palo: menos outs de color'); }
+      else { raw += 0; contras.push(n + ' cartas del mismo palo: el color casi no tiene outs'); }
+      if (alta === 12 && n <= 3 && pros.indexOf('As suited (proyecto de color máximo)') < 0) pros.push('As suited (proyecto de color máximo)');
+    }
+    if (dobles >= 2) { raw += 7; pros.push('Doble suited'); }
+    if (Math.max.apply(null, cuentaS) === 1) contras.push('Rainbow: sin proyectos de color');
+    // conexión: cuántos rangos distintos caben en una ventana de 5
+    var distintos = Object.keys(cuentaR).map(Number), mejorV = 0;
+    for (var lo = -1; lo <= 8; lo++) {
+      var cnt = 0;
+      distintos.forEach(function (x) { var y = x; if (lo === -1 && x === 12) y = -1; if (y >= lo && y <= lo + 4) cnt++; });
+      if (cnt > mejorV) mejorV = cnt;
+    }
+    var conexion = [0, 0, 2, 8, 16, 24][mejorV];
+    raw += conexion;
+    if (mejorV >= 4) pros.push(mejorV === 5 ? 'Rundown de 5 cartas conectadas' : 'Rundown: 4 cartas conectadas');
+    // cartas sueltas (danglers)
+    var sueltas = distintos.filter(function (x) {
+      return !distintos.some(function (y) { return y !== x && (Math.abs(x - y) <= 3 || (x === 12 && y <= 2) || (y === 12 && x <= 2)); });
+    });
+    sueltas.forEach(function (x) {
+      if (cuentaR[x] >= 2) return;
+      if (x === 12 && cuentaS[s[r.indexOf(12)]] >= 2) return; // As suited no es un lastre
+      raw -= 4; contras.push('Carta suelta (' + RANGOS[x] + ') que no conecta');
+    });
+    if (alto / 5 < 5) contras.push('Cartas bajas: hacen jugadas que no son las mejores');
+    var score = Math.max(0, Math.min(100, Math.round(raw * 100 / 78)));
+    return { score: score, pros: pros, contras: contras };
+  }
+
+  var RANGOS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+
+  return { evalN: evalN, eval5: eval5, mejor: mejor, categoria: categoria, simular: simular, outs: outs, puntuarPLO5: puntuarPLO5, NOMBRES: NOMBRES, RANGOS: RANGOS, CAT: CAT };
+})();
+if (typeof module !== 'undefined') module.exports = Motor;
+</script>
+<script>
+(function () {
+  'use strict';
+  var R = Motor.RANGOS, PALOS = ['s', 'h', 'd', 'c'], SIMB = ['♠', '♥', '♦', '♣'], NOMP = ['picas', 'corazones', 'diamantes', 'tréboles'];
+  var ITER = 20000;
+  var st = { modo: 'holdem', mano: [], board: [], activo: { zona: 'mano', i: 0 }, palo: 0, rivales: 1, equity: null, pos: 'BTN' };
+  try { var g = JSON.parse(localStorage.getItem('pizarra-poker') || '{}'); if (g.modo) st.modo = g.modo; if (g.rivales) st.rivales = g.rivales; if (g.pos) st.pos = g.pos; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  function guardar() { try { localStorage.setItem('pizarra-poker', JSON.stringify({ modo: st.modo, rivales: st.rivales, pos: st.pos })); } catch (e) {} }
+  function nCartas() { return st.modo === 'holdem' ? 2 : 5; }
+  function maxRiv() { return st.modo === 'holdem' ? 9 : 8; }
+  function txt(c) { return R[c >> 2] + SIMB[c & 3]; }
+  function carta(c) { return '<span class="in"><span class="r p-' + PALOS[c & 3] + '">' + (R[c >> 2] === 'T' ? '10' : R[c >> 2]) + '</span><span class="p p-' + PALOS[c & 3] + '">' + SIMB[c & 3] + '</span></span>'; }
+  function mini(c) { return '<span class="mini p-' + PALOS[c & 3] + '">' + R[c >> 2] + SIMB[c & 3] + '</span>'; }
+  function pct(x) { return Math.round(x * 1000) / 10; }
+  function pctTxt(x) { var v = pct(x); return (v % 1 ? v.toFixed(1) : v) + '%'; }
+  function dinero(x) { return '$' + (Math.round(x * 100) / 100).toLocaleString('es'); }
+
+  /* ---------- trabajador de simulación (no bloquea la pantalla) ---------- */
+  var worker = null, pend = null;
+  try {
+    var src = document.getElementById('motor').textContent +
+      '\nonmessage=function(e){var d=e.data;try{var t=Date.now();var r=Motor.simular(d.modo,d.mano,d.board,d.rivales,d.iter);r.ms=Date.now()-t;postMessage(r)}catch(err){postMessage({error:err.message})}}';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = function (e) { if (pend) { var p = pend; pend = null; p(e.data); } };
+    worker.onerror = function () { worker = null; };
+  } catch (e) { worker = null; }
+  function simular(args, cb) {
+    if (worker) { pend = cb; worker.postMessage(args); return; }
+    setTimeout(function () { try { var t = Date.now(); var r = Motor.simular(args.modo, args.mano, args.board, args.rivales, args.iter); r.ms = Date.now() - t; cb(r); } catch (err) { cb({ error: err.message }); } }, 20);
+  }
+
+  /* ---------- selector de cartas ---------- */
+  function usadas() { var u = {}; st.mano.concat(st.board).forEach(function (c) { if (c != null) u[c] = 1; }); return u; }
+  function siguienteHueco() {
+    for (var i = 0; i < nCartas(); i++) if (st.mano[i] == null) return { zona: 'mano', i: i };
+    for (i = 0; i < 5; i++) if (st.board[i] == null) return { zona: 'board', i: i };
+    return null;
+  }
+  function pintarSlots() {
+    ['mano', 'board'].forEach(function (z) {
+      var n = z === 'mano' ? nCartas() : 5, h = '';
+      for (var i = 0; i < n; i++) {
+        var c = st[z][i], act = st.activo && st.activo.zona === z && st.activo.i === i;
+        var etq = z === 'board' ? (i < 3 ? 'Flop' : i === 3 ? 'Turn' : 'River') : 'Carta ' + (i + 1);
+        if (z === 'board' && i === 3) h += '<span class="sep"></span>';
+        h += '<button type="button" class="slot' + (c != null ? ' lleno' : '') + (act ? ' activo' : '') + '" data-z="' + z + '" data-i="' + i + '" aria-label="' +
+          (c != null ? etq + ': ' + R[c >> 2] + ' de ' + NOMP[c & 3] + '. Tocar para quitar' : etq + ' vacía') + '">' +
+          (c != null ? carta(c) : '<span class="vacio">' + etq + '</span>') + '</button>';
+      }
+      $('slots-' + z).innerHTML = h;
+    });
+    var pal = '';
+    for (var p = 0; p < 4; p++) pal += '<button type="button" class="p-' + PALOS[p] + '" data-p="' + p + '" aria-pressed="' + (st.palo === p) + '" aria-label="' + NOMP[p] + '">' + SIMB[p] + '</button>';
+    $('palos').innerHTML = pal;
+    var u = usadas(), rg = '';
+    for (var r = 12; r >= 0; r--) {
+      var c = r * 4 + st.palo;
+      rg += '<button type="button" class="p-' + PALOS[st.palo] + '" data-c="' + c + '"' + (u[c] || !st.activo ? ' disabled' : '') + ' aria-label="' + R[r] + ' de ' + NOMP[st.palo] + '">' + (R[r] === 'T' ? '10' : R[r]) + '</button>';
+    }
+    $('rangos').innerHTML = rg;
+  }
+  $('slots-mano').addEventListener('click', clicSlot);
+  $('slots-board').addEventListener('click', clicSlot);
+  function clicSlot(e) {
+    var b = e.target.closest('.slot'); if (!b) return;
+    var z = b.dataset.z, i = +b.dataset.i;
+    if (st[z][i] != null) { st[z][i] = null; }
+    st.activo = { zona: z, i: i };
+    cambio();
+  }
+  $('palos').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.palo = +b.dataset.p; pintarSlots(); });
+  $('rangos').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled || !st.activo) return;
+    st[st.activo.zona][st.activo.i] = +b.dataset.c;
+    st.activo = siguienteHueco();
+    cambio();
+  });
+  $('limpiar-mano').onclick = function () { st.mano = []; st.activo = { zona: 'mano', i: 0 }; cambio(); };
+  $('limpiar-board').onclick = function () { st.board = []; st.activo = siguienteHueco(); cambio(); };
+
+  function manoLista() { var m = st.mano.slice(0, nCartas()).filter(function (c) { return c != null; }); return m.length === nCartas() ? m : null; }
+  function boardLista() { return st.board.filter(function (c) { return c != null; }); }
+
+  /* ---------- modo ---------- */
+  function ponerModo(m) {
+    st.modo = m;
+    document.querySelectorAll('.modo button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.modo === m); });
+    st.mano = st.mano.slice(0, nCartas());
+    if (st.rivales > maxRiv()) st.rivales = maxRiv();
+    st.activo = siguienteHueco();
+    $('regla-modo').textContent = m === 'holdem'
+      ? 'Texas Hold\'em: 2 cartas tuyas. Tu jugada es la mejor de 5 entre tus 2 y las 5 del board (puedes usar 0, 1 o 2 tuyas).'
+      : 'Omaha PLO5: 5 cartas tuyas. Tu jugada usa EXACTAMENTE 2 de tu mano y 3 del board.';
+    $('rangos-holdem').hidden = m !== 'holdem';
+    $('rangos-plo5').hidden = m !== 'plo5';
+    st.equity = null;
+    guardar(); cambio();
+  }
+  document.querySelector('.modo').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) ponerModo(b.dataset.modo); });
+
+  /* ---------- rivales ---------- */
+  function pintarRiv() {
+    $('rivales').textContent = st.rivales;
+    $('riv-menos').disabled = st.rivales <= 1; $('riv-mas').disabled = st.rivales >= maxRiv();
+    $('max-riv').textContent = st.modo === 'holdem' ? 'De 1 a 9' : 'De 1 a 8 (con 5 cartas cada uno no hay baraja para más)';
+  }
+  $('riv-menos').onclick = function () { if (st.rivales > 1) { st.rivales--; st.equity = null; guardar(); cambio(); } };
+  $('riv-mas').onclick = function () { if (st.rivales < maxRiv()) { st.rivales++; st.equity = null; guardar(); cambio(); } };
+
+  /* ---------- 1. equity ---------- */
+  $('calcular').onclick = function () {
+    var m = manoLista(), b = boardLista(), msg = $('eq-msg');
+    msg.hidden = true; msg.className = 'msg';
+    if (!m) { msg.hidden = false; msg.classList.add('err'); msg.textContent = 'Te faltan cartas en tu mano: pon ' + nCartas() + '.'; return; }
+    if (b.length === 1 || b.length === 2) { msg.hidden = false; msg.classList.add('err'); msg.textContent = 'El board va de 0 cartas (antes del flop) a 3, 4 o 5. Con 1 o 2 no existe en el juego.'; return; }
+    var btn = this; btn.disabled = true; btn.textContent = 'Simulando…';
+    simular({ modo: st.modo, mano: m, board: b, rivales: st.rivales, iter: ITER }, function (r) {
+      btn.disabled = false; btn.textContent = 'Calcular equity';
+      if (r.error) { msg.hidden = false; msg.classList.add('err'); msg.textContent = r.error; return; }
+      st.equity = r; st.equityClave = clave();
+      $('eq-manual').value = pct(r.equity);
+      pintarEquity(); pintarPotOdds();
+    });
+  };
+  function clave() { return st.modo + '|' + st.mano.join(',') + '|' + st.board.join(',') + '|' + st.rivales; }
+  function pintarEquity() {
+    var r = st.equity, box = $('eq-res');
+    if (!r || st.equityClave !== clave()) { box.hidden = true; return; }
+    box.hidden = false;
+    $('eq-big').textContent = pctTxt(r.equity);
+    $('eq-win').textContent = pctTxt(r.win); $('eq-tie').textContent = pctTxt(r.tie); $('eq-lose').textContent = pctTxt(r.lose);
+    $('b-win').style.width = r.win * 100 + '%'; $('b-tie').style.width = r.tie * 100 + '%'; $('b-lose').style.width = r.lose * 100 + '%';
+    var g = Math.round(r.win * 100), t = Math.round(r.tie * 100);
+    $('eq-frase').textContent = 'De cada 100 veces, ganas unas ' + g + (t >= 1 ? ' y empatas unas ' + t : '') + ' (contra ' + st.rivales + (st.rivales === 1 ? ' rival' : ' rivales') + ').';
+    $('eq-meta').textContent = r.n.toLocaleString('es') + ' repartos en ' + r.ms + ' ms';
+  }
+
+  /* ---------- 2. pot odds ---------- */
+  function num(id) { var v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) ? v : NaN; }
+  function pintarPotOdds() {
+    var pozo = num('pozo'), pago = num('pago'), eq = num('eq-manual'), out = $('po-res');
+    var sub = '';
+    if (pozo > 0) [0.5, 0.75, 1].forEach(function (f) {
+      var b = pozo * f; sub += '<tr><td>' + (f * 100) + '% del pozo</td><td><b>' + dinero(b) + '</b></td><td>' + pctTxt(b / (pozo + 2 * b)) + '</td></tr>';
+    });
+    $('subidas').innerHTML = sub || '<tr><td colspan="3">Escribe el pozo.</td></tr>';
+    if (!(pozo >= 0) || !(pago > 0)) { out.innerHTML = '<p class="msg">Escribe el pozo y cuánto te toca pagar.</p>'; return; }
+    var nec = pago / (pozo + pago);
+    var h = '<div class="cmp"><div><span>Necesitas</span><b>' + pctTxt(nec) + '</b></div><div><span>Tienes</span><b>' + (isFinite(eq) ? pctTxt(eq / 100) : '–') + '</b></div></div>';
+    h += '<p class="meta" style="margin-top:6px">Cálculo: ' + dinero(pago) + ' ÷ (' + dinero(pozo) + ' + ' + dinero(pago) + ') = ' + pctTxt(nec) + '.</p>';
+    if (isFinite(eq)) {
+      var e = eq / 100, ev = e * (pozo + pago) - pago, si = e > nec, igual = Math.abs(e - nec) < 0.005;
+      h += '<div class="veredicto ' + (si && !igual ? 'si' : 'no') + '"><div class="t">' + (igual ? 'Casi igual: da lo mismo' : si ? 'Pagar es rentable' : 'Pagar no es rentable') + '</div>' +
+        '<p>' + (igual ? 'Tu equity está justo en el mínimo: a la larga, pagar o tirar sale parecido.'
+          : si ? 'Necesitas ganar ' + Math.round(nec * 100) + ' de cada 100 y ganas unas ' + Math.round(e * 100) + ': a la larga, pagar suma.'
+          : 'Necesitas ganar ' + Math.round(nec * 100) + ' de cada 100 y solo ganas unas ' + Math.round(e * 100) + ': a la larga, pagar resta.') + '</p>' +
+        '<p class="meta">Valor medio de pagar: ' + (ev >= 0 ? '+' : '−') + dinero(Math.abs(ev)) + ' por mano (promedio a largo plazo, no lo que pasará en esta).</p></div>';
+    } else h += '<p class="msg">Calcula tu equity arriba o escríbela para ver el veredicto.</p>';
+    out.innerHTML = h;
+  }
+  ['pozo', 'pago', 'eq-manual'].forEach(function (id) { $(id).addEventListener('input', pintarPotOdds); });
+
+  /* ---------- 3. outs ---------- */
+  function pintarOuts() {
+    var m = manoLista(), b = boardLista(), out = $('outs-res');
+    if (!m || (b.length !== 3 && b.length !== 4)) {
+      out.innerHTML = '<p class="msg">' + (b.length === 5 ? 'Con el river ya no quedan cartas por salir: no hay outs que contar.' : 'Necesitas tu mano completa y 3 o 4 cartas en el board.') + '</p>'; return;
+    }
+    var o = Motor.outs(st.modo, m, b), N = Motor.NOMBRES, h = '';
+    h += '<p class="frase" style="margin-top:4px">Ahora tienes: <b>' + N[o.catActual] + '</b></p>';
+    // nombres de proyectos
+    var proy = [], fuertes = [], debiles = [];
+    Object.keys(o.porCat).map(Number).sort(function (a, b) { return b - a; }).forEach(function (cat) {
+      var cs = o.porCat[cat];
+      var nombre = N[cat];
+      if (cat === 5) nombre = 'Color' + (cs.length >= 8 ? ' (proyecto de color)' : '');
+      if (cat === 4) nombre = 'Escalera' + (cs.length >= 8 ? ' (abierta o doble gutshot)' : cs.length >= 3 && cs.length <= 4 ? ' (gutshot)' : '');
+      if (cat === 3 && o.catActual === 1) nombre = 'Trío (mejoras tu pareja)';
+      if (cat === 6 || cat === 7) nombre = N[cat] + ' (mejoras tu jugada hecha)';
+      var item = { cat: cat, nombre: nombre, cs: cs };
+      (cat >= 3 || (cat === 2 && o.catActual === 1) ? fuertes : debiles).push(item);
+    });
+    var total = fuertes.reduce(function (a, x) { return a + x.cs.length; }, 0);
+    function lista(arr) {
+      return arr.map(function (x) {
+        return '<div class="it"><div><strong>' + x.nombre + '</strong><div class="minis">' + x.cs.map(mini).join('') + '</div></div><b>' + x.cs.length + '</b></div>';
+      }).join('');
+    }
+    if (fuertes.length) h += '<div class="lbl">Outs que mejoran tu jugada</div><div class="proy">' + lista(fuertes) + '</div>';
+    else h += '<p class="msg">No hay outs claros para mejorar a una jugada fuerte.</p>';
+    if (debiles.length) h += '<details style="margin-top:10px"><summary class="meta" style="cursor:pointer">Outs débiles (solo emparejas): ' + debiles.reduce(function (a, x) { return a + x.cs.length; }, 0) + '</summary><div class="proy">' + lista(debiles) + '</div></details>';
+    var quedan = o.noVistas, flop = b.length === 3;
+    if (total) {
+      var exacta = flop ? 1 - ((quedan - total) * (quedan - total - 1)) / (quedan * (quedan - 1)) : total / quedan;
+      var regla = Math.min(total * (flop ? 4 : 2), 100);
+      h += '<div class="reglas">' +
+        (flop ? '<div><span>Regla del 4 (flop → river)</span><b>' + total + ' × 4 = ' + regla + '%</b></div><div><span>Regla del 2 (solo la próxima carta)</span><b>' + Math.min(total * 2, 100) + '%</b></div>'
+              : '<div><span>Regla del 2 (turn → river)</span><b>' + total + ' × 2 = ' + regla + '%</b></div><div><span>Cálculo exacto</span><b>' + pctTxt(exacta) + '</b></div>') +
+        '</div>';
+      h += '<p class="meta" style="margin-top:8px">Total: <b>' + total + ' outs</b> de ' + quedan + ' cartas que no ves. ' +
+        (flop ? 'Exacto hasta el river: ' + pctTxt(exacta) + '. ' : '') +
+        'Con muchos outs la regla del 4 exagera un poco. Ojo: un out no garantiza ganar (el rival puede tener algo mejor).</p>';
+    }
+    out.innerHTML = h;
+  }
+
+  /* ---------- 4. rangos Hold'em ---------- */
+  var RANGOS_POS = {
+    UTG: { t: 'Under the Gun: primero en hablar, quedan 5 detrás. Rango muy cerrado.', r: '77+,ATs+,A5s,KTs+,QTs+,JTs,T9s,AJo+,KQo' },
+    MP: { t: 'Middle Position: algo más abierto que UTG.', r: '66+,A9s+,A5s-A4s,K9s+,Q9s+,J9s+,T9s,98s,87s,ATo+,KJo+' },
+    CO: { t: 'Cutoff: a la derecha del botón. Ya puedes abrir bastante.', r: '44+,A2s+,K8s+,Q9s+,J9s+,T8s+,97s+,87s,76s,65s,A9o+,KTo+,QTo+,JTo' },
+    BTN: { t: 'Botón: hablas el último después del flop. La posición más rentable: el rango más amplio.', r: '22+,A2s+,K2s+,Q5s+,J7s+,T7s+,96s+,86s+,75s+,65s,54s,A4o+,K9o+,Q9o+,J9o+,T9o,98o' },
+    SB: { t: 'Ciega pequeña: si todos tiran, abres contra la ciega grande, pero jugarás fuera de posición.', r: '22+,A2s+,K5s+,Q7s+,J8s+,T8s+,97s+,87s,76s,65s,54s,A7o+,A5o,KTo+,QTo+,JTo' },
+    BB: { t: 'Ciega grande: no abres, defiendes. Rango para pagar o resubir una subida del botón (ya tienes dinero puesto).', r: '22+,A2s+,K2s+,Q2s+,J5s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K7o+,Q8o+,J8o+,T8o+,98o,87o,76o' }
+  };
+  var PREMIUM = parseRango('TT+,AQs+,AKo');
+  function parseRango(s) {
+    var set = {};
+    s.split(',').forEach(function (tok) {
+      tok = tok.trim(); if (!tok) return;
+      var mas = tok.slice(-1) === '+'; if (mas) tok = tok.slice(0, -1);
+      var rango = tok.split('-');
+      var a = R.indexOf(tok[0]), b = R.indexOf(tok[1]), tipo = tok[2] || '';
+      if (a === b) { // parejas
+        var desde = rango[1] ? R.indexOf(rango[1][0]) : a, hasta = mas ? 12 : a;
+        for (var x = desde; x <= hasta; x++) set[R[x] + R[x]] = 1;
+        return;
+      }
+      var lo = b, hi = b;
+      if (mas) hi = a - 1;
+      if (rango[1]) lo = R.indexOf(rango[1][1]);
+      for (var k = Math.min(lo, hi); k <= Math.max(lo, hi); k++) set[R[a] + R[k] + tipo] = 1;
+    });
+    return set;
+  }
+  function nombreMano(m) {
+    var a = m[0] >> 2, b = m[1] >> 2, hi = Math.max(a, b), lo = Math.min(a, b);
+    if (a === b) return R[a] + R[a];
+    return R[hi] + R[lo] + (((m[0] & 3) === (m[1] & 3)) ? 's' : 'o');
+  }
+  function pintarRangos() {
+    if (st.modo !== 'holdem') return pintarPLO();
+    var ph = '';
+    Object.keys(RANGOS_POS).forEach(function (p) { ph += '<button type="button" data-pos="' + p + '" aria-pressed="' + (st.pos === p) + '">' + p + '</button>'; });
+    $('posiciones').innerHTML = ph;
+    var set = parseRango(RANGOS_POS[st.pos].r), m = manoLista(), yo = m ? nombreMano(m) : null, h = '', cuenta = 0;
+    for (var i = 12; i >= 0; i--) for (var j = 12; j >= 0; j--) {
+      var n = i === j ? R[i] + R[j] : i > j ? R[i] + R[j] + 's' : R[j] + R[i] + 'o';
+      var combos = i === j ? 6 : i > j ? 4 : 12;
+      var on = set[n]; if (on) cuenta += combos;
+      h += '<div class="' + (PREMIUM[n] ? 'top' : on ? 'on' : '') + (yo === n ? ' yo' : '') + '">' + n.replace(/[so]$/, '') + '</div>';
+    }
+    $('grid13').innerHTML = h;
+    var info = '<b>' + st.pos + '</b> — ' + RANGOS_POS[st.pos].t + ' Juegas el ' + Math.round(cuenta / 1326 * 100) + '% de las manos.';
+    if (yo) info += '<br>Tu mano <b>' + yo + '</b>: ' + (PREMIUM[yo] ? '<b class="ok">premium, juégala siempre</b>.' : set[yo] ? '<b class="ok">dentro del rango, juégala</b>.' : '<b class="ko">fuera del rango, normalmente se tira</b>.');
+    $('pos-info').innerHTML = info;
+  }
+  $('posiciones').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.pos = b.dataset.pos; guardar(); pintarRangos(); });
+
+  function pintarPLO() {
+    var m = manoLista(), out = $('plo-score');
+    if (!m) { out.innerHTML = '<p class="msg">Pon tus 5 cartas para ver la puntuación.</p>'; return; }
+    var p = Motor.puntuarPLO5(m);
+    var nivel = p.score >= 75 ? ['Muy fuerte', 'ok'] : p.score >= 55 ? ['Jugable', 'ok'] : p.score >= 35 ? ['Marginal: solo en buena posición', ''] : ['Débil: normalmente se tira', 'ko'];
+    out.innerHTML = '<div class="fila" style="align-items:flex-end"><div><div class="lbl" style="margin:0">Fuerza inicial</div><div class="big">' + p.score + '<span style="font-size:1.6rem">/100</span></div></div>' +
+      '<div class="minis">' + m.map(mini).join('') + '</div></div>' +
+      '<div class="medidor"><i style="left:' + p.score + '%"></i></div>' +
+      '<p class="frase ' + nivel[1] + '">' + nivel[0] + '</p>' +
+      (p.pros.length ? '<ul class="lista">' + p.pros.map(function (x) { return '<li class="ok">+ ' + x + '</li>'; }).join('') + '</ul>' : '') +
+      (p.contras.length ? '<ul class="lista">' + p.contras.map(function (x) { return '<li class="ko">− ' + x + '</li>'; }).join('') + '</ul>' : '') +
+      '<p class="meta" style="margin-top:6px">Puntuación propia y orientativa (cartas altas, parejas, palos y conexión). No sustituye a calcular la equity.</p>';
+  }
+
+  /* ---------- general ---------- */
+  function cambio() { pintarSlots(); pintarRiv(); pintarEquity(); pintarOuts(); pintarRangos(); }
+  $('tema').onclick = function () {
+    var dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'light' : 'dark'; document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('pizarra-theme', t); } catch (e) {}
+  };
+  ponerModo(st.modo);
+  pintarPotOdds();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+})();
+</script>
+</body>
+</html>
