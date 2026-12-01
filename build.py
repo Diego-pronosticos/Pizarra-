@@ -18,7 +18,7 @@ SOURCES = {
     'futbol': dict(path='soccer/all', q='limit=1000', back=150, kind='soccer', label='Fútbol'),
     'nfl':    dict(path='football/nfl', q='limit=1000', back=110, kind='pts', label='NFL', sport='nfl', minN=4),
     'ncaaf':  dict(path='football/college-football', q='groups=80&limit=1000', back=110, kind='pts', label='NCAA Football', sport='nfl', minN=4, k=4.0),
-    'nba':    dict(path='basketball/nba', q='limit=1000', back=60, kind='pts', label='NBA', sport='nba', minN=5),
+    'nba':    dict(path='basketball/nba', q='limit=1000', back=60, kind='pts', label='NBA', sport='nba', minN=5, players=True),
     'ncaab':  dict(path='basketball/mens-college-basketball', q='groups=50&limit=1000', back=45, kind='pts', label='NCAA Basketball', sport='nba', minN=4, k=4.0),
 }
 
@@ -459,6 +459,10 @@ def settle(fam, side, line, r):
         if fam == 'btts': return (gh > 0 and ga > 0) == (side == 'Y')
         if fam == 'ml': return (gh > ga) == (side == 'H')
         if fam == 'sp': return (gh - ga > line) if side == 'H' else (ga - gh > line)
+    if fam == 'pp':
+        d, name = side.split('|', 1)
+        v = r.get('pp', {}).get(name)
+        return None if v is None else (v > line if d == 'O' else v < line)
     if fam == 'sc':
         return any(n == line and t == (r['h'] if side == 'h' else r['a']) for n, t in r.get('scorers', []))
     stat = {'g': 'g', 'c': 'c', 'k': 'k', 's': 's', 'f': 'f', 't': 'g'}.get(base, base)
@@ -472,7 +476,8 @@ def settle(fam, side, line, r):
 GROUP = {'res': 'Resultado', 'dc': 'Resultado', 'dnb': 'Resultado', 'ml': 'Ganador', 'sp': 'Hándicap',
          'g': 'Goles', 'gh': 'Goles', 'ga': 'Goles', 'btts': 'Goles', 'c': 'Córners', 'ch': 'Córners', 'ca': 'Córners',
          'k': 'Tarjetas', 'kh': 'Tarjetas', 'ka': 'Tarjetas', 's': 'Tiros a puerta', 'sh': 'Tiros a puerta', 'sa': 'Tiros a puerta',
-         'f': 'Faltas', 'fh': 'Faltas', 'fa': 'Faltas', 'sc': 'Goleadores', 't': 'Puntos totales', 'th': 'Puntos por equipo', 'ta': 'Puntos por equipo'}
+         'f': 'Faltas', 'fh': 'Faltas', 'fa': 'Faltas', 'sc': 'Goleadores', 't': 'Puntos totales', 'th': 'Puntos por equipo', 'ta': 'Puntos por equipo',
+         'pp': 'Puntos por jugador'}
 
 
 def backtest(rows, kind, src, weeks=4):
@@ -493,6 +498,8 @@ def backtest(rows, kind, src, weeks=4):
             got = mk(r)
             if not got:
                 continue
+            if src.get('_logs') is not None:   # puntos por jugador con lo que se sabía antes de la semana
+                got = (got[0] + player_markets(src['_logs'], ref, m, r['h'], r['a'], r['neutral'])[0], got[1])
             gh, ga = r['x']['g']
             if kind == 'soccer':
                 side = 'H' if gh > ga else 'A' if gh < ga else 'D'
@@ -511,6 +518,135 @@ def backtest(rows, kind, src, weeks=4):
         print(f'    semana {wk + 1}/{weeks}: {len(block)} partidos', file=sys.stderr)
     print(f'    LOGLOSS {kind}: {ll[0] / max(ll[1], 1):.4f} en {ll[1]} partidos (VENUE={VENUE} XGP={XGP})', file=sys.stderr)
     return {t: {g: [n, h, round(sp, 2)] for g, (n, h, sp) in v.items()} for t, v in res.items()}
+
+
+# ---------------------------------------------------------------- puntos por jugador (NBA)
+def fetch_summary(path, eid):
+    d = os.path.join(CACHE, 'summ_' + path.replace('/', '_'))
+    os.makedirs(d, exist_ok=True)
+    fn = os.path.join(d, f'{eid}.json')
+    if os.path.exists(fn):
+        with open(fn) as f:
+            return json.load(f)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(f'{BASE}{path}/summary?event={eid}', timeout=40) as r:
+                data = json.loads(r.read())
+            slim = {'boxscore': {'players': (data.get('boxscore') or {}).get('players', [])}}
+            with open(fn, 'w') as f:
+                json.dump(slim, f)
+            return slim
+        except Exception:  # noqa
+            time.sleep(1 + attempt)
+    return {}
+
+
+def player_logs(path, rows):
+    """Minutos y puntos de cada jugador en cada partido jugado (estadísticas del partido de ESPN)."""
+    done = [r for r in rows if 'x' in r]
+    with cf.ThreadPoolExecutor(8) as ex:
+        sums = list(ex.map(lambda r: fetch_summary(path, r['id']), done))
+    logs = []
+    for r, sm in zip(done, sums):
+        pts = {}
+        for tb in (sm.get('boxscore') or {}).get('players', []):
+            tid = tb.get('team', {}).get('id')
+            if tid not in (r['h'], r['a']) or not tb.get('statistics'):
+                continue
+            st = tb['statistics'][0]; keys = st.get('keys', [])
+            if 'minutes' not in keys or 'points' not in keys:
+                continue
+            im, ip = keys.index('minutes'), keys.index('points')
+            for a in st.get('athletes', []):
+                if a.get('didNotPlay') or not a.get('stats'):
+                    continue
+                try:
+                    mn, pt = float(a['stats'][im]), float(a['stats'][ip])
+                except (ValueError, IndexError, TypeError):
+                    continue
+                if mn <= 0:
+                    continue
+                name = a['athlete']['displayName']
+                logs.append((r['t'], tid, name, mn, pt, r['id']))
+                pts[name] = pt
+        r['pp'] = pts
+    return logs
+
+
+def fetch_injuries(path):
+    """Parte de lesiones de ESPN: nombre del jugador -> estado (Out, Day-To-Day, Questionable...)."""
+    try:
+        with urllib.request.urlopen(f'{BASE}{path}/injuries', timeout=40) as r:
+            data = json.loads(r.read())
+    except Exception:  # noqa
+        return {}
+    out = {}
+    for t in data.get('injuries', []):
+        for i in t.get('injuries', []):
+            n = (i.get('athlete') or {}).get('displayName')
+            if n:
+                out[n] = i.get('status') or ''
+    return out
+
+
+PP_SD_INFL = float(os.environ.get('PP_SD', '1.1'))
+PP_EPS = float(os.environ.get('PP_EPS', '0.0'))
+PP_MIX = float(os.environ.get('PP_MIX', '0.0'))
+PP_TOP = float(os.environ.get('PP_TOP', '0.55'))     # peso de los partidos atípicos
+PP_WIDE = float(os.environ.get('PP_WIDE', '2.0'))   # cuánto más dispersos son   # probabilidad de una actuación anormalmente corta   # el error real es algo mayor que la dispersión histórica (calibrado con el backtest)
+
+
+def player_markets(logs, ref, m, h, a, neutral, inj=None):
+    """Los 5 jugadores con más minutos de cada equipo: proyección de puntos y líneas más/menos de X,5."""
+    if not m:
+        return [], [], []
+    ph, pa = predict_add(m, h, a, neutral)
+    out, info, outs = [], [], []
+    for side, tid, proj_team in (('h', h, ph), ('a', a, pa)):
+        L = [x for x in logs if x[1] == tid and x[0] < ref]
+        if len(L) < 20:
+            continue
+        by_game = collections.defaultdict(float); byp = collections.defaultdict(list)
+        for t, _, name, mn, pt, gid in L:
+            by_game[gid] += pt; byp[name].append((t, mn, pt))
+        team_avg = sum(by_game.values()) / len(by_game)
+        factor = (proj_team / team_avg) ** 0.85 if team_avg > 0 else 1.0
+        cands = []
+        for name, gl in byp.items():
+            gl.sort()
+            if len(gl) < 3 or (ref - gl[-1][0]).days > 21:
+                continue
+            n = len(gl); mins = sum(g[1] for g in gl) / n; season = sum(g[2] for g in gl) / n
+            last = gl[-10:]; last10 = sum(g[2] for g in last) / len(last)
+            var = sum((g[2] - season) ** 2 for g in gl) / max(n - 1, 1)
+            cands.append((mins, name, season, last10, var, n))
+        cands.sort(reverse=True)
+        chosen = []
+        for c in cands:
+            status = (inj or {}).get(c[1], '')
+            if status.lower() == 'out':
+                outs.append([side, c[1]]); continue
+            chosen.append((c, status))
+            if len(chosen) == 5:
+                break
+        for (mins, name, season, last10, var, n), status in chosen:
+            proj = (0.5 * season + 0.5 * last10) * factor
+            prior = (0.3 * max(proj, 1) + 2.0) ** 2
+            sd = PP_SD_INFL * math.sqrt((n * var + 6 * prior) / (n + 6))
+            c0 = round(proj)
+            for L_ in [x + 0.5 for x in range(c0 - 8, c0 + 8)]:
+                if L_ < 0.5:
+                    continue
+                # pequeño riesgo de que juegue muy poco (lesión, faltas, paliza): el «más de» nunca es casi seguro
+                z = (L_ - proj) / sd
+                pu = (1 - PP_MIX) * phi(z) + PP_MIX * phi(z / PP_WIDE)   # colas más anchas: noches muy flojas o muy buenas
+                po = (1 - pu) * (1 - PP_EPS)
+                # por encima del 85% el modelo se pasaba de confiado (backtest): se modera esa zona
+                if po > 0.85: po = 0.85 + (po - 0.85) * PP_TOP
+                elif po < 0.15: po = 0.15 - (0.15 - po) * PP_TOP
+                out.append(['pp', 'O|' + name, L_, po]); out.append(['pp', 'U|' + name, L_, 1 - po])
+            info.append([side, name, round(season, 1), round(last10, 1), round(mins, 1), round(proj, 1), status])
+    return out, info, outs
 
 
 def compact(markets):
@@ -608,6 +744,11 @@ def main():
             hist[r['a']].append((r['t'], r['h'], r['hn'], ga, gh, 'V'))
         form = lambda tid: [[t.strftime('%Y-%m-%d'), on, gf, gc, v] for t, oid, on, gf, gc, v in hist.get(tid, [])[:5]]
         h2h = lambda hid, aid: [[t.strftime('%Y-%m-%d'), v, gf, gc] for t, oid, on, gf, gc, v in hist.get(hid, []) if oid == aid][:5]
+        logs = inj = None
+        if src.get('players'):
+            logs = player_logs(src['path'], rows); inj = fetch_injuries(src['path'])
+            src['_logs'] = logs
+            print(f'  jugadores: {len(logs)} actuaciones, {len(inj)} en el parte de lesiones', file=sys.stderr)
         fx, skipped = [], 0
         for r in sorted(upcoming, key=lambda r: r['t']):
             got = mk(r)
@@ -615,12 +756,17 @@ def main():
                 skipped += 1
                 continue
             mk_, proj = got
+            extra = {}
+            if logs is not None:
+                pm, pinfo, pouts = player_markets(logs, now, m, r['h'], r['a'], r['neutral'], inj)
+                mk_ = mk_ + pm
+                extra = {'pl': pinfo, 'out': pouts}
             fx.append({'id': r['id'], 't': r['t'].isoformat().replace('+00:00', 'Z'), 'lg': r['lg'], 'lid': r['lid'],
                        'h': r['hn'], 'a': r['an'], 'n': r['neutral'],
                        'col': [r['hc'], r['hc2'], r['ac'], r['ac2']], 'ab': [r['hs'], r['as']], 'lo': [r['hl'], r['al']],
                        'pr': (PRIORITY.index(LEAGUES.get(r['lid'], ('', ''))[1]) if LEAGUES.get(r['lid'], ('', ''))[1] in PRIORITY else 99),
                        'fm': [form(r['h']), form(r['a'])], 'hh': h2h(r['h'], r['a']),
-                       'p': {k: [round(v[0], 2), round(v[1], 2)] for k, v in proj.items()}, 'm': compact(mk_)})
+                       'p': {k: [round(v[0], 2), round(v[1], 2)] for k, v in proj.items()}, 'm': compact(mk_), **extra})
         print(f'  {len(fx)} con pronóstico, {skipped} sin datos suficientes. Backtest…', file=sys.stderr)
         bt = backtest(rows, src['kind'], src)
         out['sports'][key] = {'label': src['label'], 'group': src.get('sport', 'futbol'), 'fixtures': fx,

@@ -576,6 +576,35 @@ details.flist summary{font-size:.82rem}
 .hw{font-size:.74rem;font-weight:800;color:var(--muted);white-space:nowrap}
 .newdata{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:40;align-self:center;font:inherit;font-weight:800;font-size:.92rem;color:#fff;border:0;border-radius:99px;padding:10px 18px;cursor:pointer;background:linear-gradient(135deg,var(--brand1),var(--brand2));box-shadow:0 14px 30px -12px rgba(45,150,245,.8)}
 .newdata[hidden]{display:none}
+/* armador de combos y puntos por jugador */
+.builder{border:1px solid color-mix(in srgb,var(--brand2) 40%,var(--line));border-radius:14px;padding:10px 12px;background:color-mix(in srgb,var(--brand2) 5%,var(--surface))}
+.builder summary{font-weight:900;color:var(--brand2);cursor:pointer}
+.bgrid{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.nrow{display:flex;gap:10px;align-items:center}
+.nrow input[type=range]{flex:1;accent-color:var(--brand2);min-width:0}
+.nrow input[type=number]{width:72px;font:inherit;font-weight:800;font-size:1rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-transform:none;letter-spacing:0}
+.cbtypes{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0;display:grid;grid-template-columns:1fr;gap:4px}
+.cbtypes legend{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:0 4px}
+.cbt{display:flex;align-items:center;gap:8px;font-size:.88rem;font-weight:600;padding:4px 2px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--ink)}
+.cbt input{width:18px;height:18px;accent-color:var(--brand2);flex:none}
+.cbt small{margin-left:auto;font-size:.7rem;color:var(--muted);white-space:nowrap}
+.cbrow{display:grid;grid-template-columns:1fr;gap:8px}
+.cbrow select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px;text-transform:none;letter-spacing:0}
+.btn2.big{padding:11px 14px;font-size:.95rem}
+#cbmsg.bad{color:var(--bad);font-weight:700}
+.legs li .lt small{white-space:normal;overflow:visible}
+.comb{display:block;font-size:.7rem;color:var(--muted);margin-top:1px}
+.combf{font-family:var(--f-body);font-style:normal;text-transform:none;letter-spacing:0;font-weight:600;font-size:.7rem;color:var(--muted);margin-left:6px}
+.warn2.strong{color:var(--bad)}
+.ppblock{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--surface2)}
+.pphead p{margin:4px 0 6px;font-size:.84rem;color:var(--muted)}.pphead p b{color:var(--ink)}
+.pphead small{color:var(--muted)}
+.ppwarn{font-size:.72rem;font-weight:800;color:var(--low);margin-left:6px}
+.mkt.pp th{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.mkt.pp th.n{text-align:right}
+.ppc{display:inline-block;min-width:3.2ch}
+.ppadd{font:inherit;font-weight:900;font-size:.85rem;width:26px;height:26px;margin-left:6px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--brand2);cursor:pointer}
+.ppadd[aria-pressed="true"]{background:linear-gradient(135deg,var(--brand1),var(--brand2));color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -612,7 +641,7 @@ details.flist summary{font-size:.82rem}
     <h2 id="pt-h">¿Qué tipo de apuesta buscas?</h2>
     <p class="sub">Cuanto más segura, más veces sale pero menos paga. Cuanto más arriesgada, menos veces sale pero paga más.</p>
     <div class="tiers" id="tiers" role="group" aria-label="Tipo de apuesta"></div>
-    <div class="custom" id="custom" hidden><label for="thr">Probabilidad mínima</label><input type="range" id="thr" min="20" max="95" step="5" value="70"><output id="thrv">70%</output></div>
+    <div class="custom" id="custom" hidden><label for="thr">Probabilidad mínima</label><input type="range" id="thr" min="0" max="95" step="5" value="70"><output id="thrv">70%</output></div>
     <details class="help"><summary>¿Cómo se leen las probabilidades y los mercados?</summary>
     <div class="howto">
       <div class="step"><span class="num">1</span><span><b>El círculo es la probabilidad.</b> Un 80% quiere decir que, de cada 10 partidos parecidos, sale unas 8 veces.</span></div>
@@ -667,18 +696,26 @@ const $=id=>document.getElementById(id);
 const TABS={futbol:['futbol'],americano:['nfl','ncaaf'],baloncesto:['nba','ncaab']};
 const GROUP={res:'Resultado',dc:'Resultado',dnb:'Resultado',ml:'Ganador',sp:'Hándicap',g:'Goles',gh:'Goles',ga:'Goles',btts:'Goles',
   c:'Córners',ch:'Córners',ca:'Córners',k:'Tarjetas',kh:'Tarjetas',ka:'Tarjetas',s:'Tiros a puerta',sh:'Tiros a puerta',sa:'Tiros a puerta',
-  f:'Faltas',fh:'Faltas',fa:'Faltas',sc:'Goleadores',t:'Puntos totales',th:'Puntos por equipo',ta:'Puntos por equipo'};
+  f:'Faltas',fh:'Faltas',fa:'Faltas',sc:'Goleadores',t:'Puntos totales',th:'Puntos por equipo',ta:'Puntos por equipo',pp:'Puntos por jugador'};
 const GCOL={'Resultado':'--g-res','Ganador':'--g-res','Goles':'--g-gol','Córners':'--g-cor','Tarjetas':'--g-tar','Tiros a puerta':'--g-tir','Faltas':'--g-fal',
-  'Goleadores':'--g-sc','Hándicap':'--g-hcp','Puntos totales':'--g-pts','Puntos por equipo':'--g-gol'};
+  'Goleadores':'--g-sc','Hándicap':'--g-hcp','Puntos totales':'--g-pts','Puntos por equipo':'--g-gol','Puntos por jugador':'--g-sc'};
 const gc=g=>`var(${GCOL[g]||'--g-res'})`;
 const GROUPS={futbol:['Resultado','Goles','Córners','Tarjetas','Tiros a puerta','Faltas','Goleadores'],
-  americano:['Ganador','Hándicap','Puntos totales','Puntos por equipo'],baloncesto:['Ganador','Hándicap','Puntos totales','Puntos por equipo']};
+  americano:['Ganador','Hándicap','Puntos totales','Puntos por equipo'],baloncesto:['Ganador','Hándicap','Puntos totales','Puntos por equipo','Puntos por jugador']};
 const UNIT={g:'goles',c:'córners',k:'tarjetas',s:'tiros a puerta',f:'faltas',t:'puntos'};
 const FAMNAME={res:'Resultado final',dc:'Doble oportunidad',dnb:'Empate no válido',g:'Goles totales',gh:'Goles local',ga:'Goles visitante',btts:'Ambos marcan',
   c:'Córners totales',ch:'Córners local',ca:'Córners visitante',k:'Tarjetas totales',kh:'Tarjetas local',ka:'Tarjetas visitante',
   s:'Tiros a puerta totales',sh:'Tiros a puerta local',sa:'Tiros a puerta visitante',f:'Faltas totales',fh:'Faltas local',fa:'Faltas visitante',sc:'Goleador (marca en cualquier momento)',
-  ml:'Ganador',sp:'Hándicap',t:'Puntos totales',th:'Puntos local',ta:'Puntos visitante'};
-const FAMORDER=['res','dc','dnb','ml','sp','g','gh','ga','btts','t','th','ta','c','ch','ca','k','kh','ka','s','sh','sa','f','fh','fa','sc'];
+  ml:'Ganador',sp:'Hándicap',t:'Puntos totales',th:'Puntos local',ta:'Puntos visitante',pp:'Puntos por jugador'};
+const FAMORDER=['res','dc','dnb','ml','sp','g','gh','ga','btts','t','th','ta','pp','c','ch','ca','k','kh','ka','s','sh','sa','f','fh','fa','sc'];
+/* ¿Se puede combinar este mercado en Kalshi y en BetPlay? [Kalshi, BetPlay]: 'y' sí · 'n' no · '?' sin confirmar.
+   Orientativo: corrígelo aquí cuando lo compruebes en cada app. */
+const COMB={res:['y','y'],ml:['y','y'],dnb:['?','y'],dc:['?','y'],g:['?','y'],gh:['?','y'],ga:['?','y'],btts:['?','y'],
+  c:['n','y'],ch:['n','y'],ca:['n','y'],k:['n','y'],kh:['n','y'],ka:['n','y'],f:['n','?'],fh:['n','?'],fa:['n','?'],
+  s:['n','?'],sh:['n','?'],sa:['n','?'],sc:['?','y'],sp:['y','y'],t:['y','y'],th:['?','y'],ta:['?','y'],pp:['y','y']};
+const CMARK={y:'✓',n:'✗','?':'?'};
+const combTxt=fa=>{const c=COMB[fa]||['?','?'];return `Kalshi ${CMARK[c[0]]} · BetPlay ${CMARK[c[1]]}`};
+const combOk=(fa,book)=>book==='any'||(COMB[fa]||['?','?'])[book==='kalshi'?0:1]==='y';
 
 /* ---------- colores de equipo (vienen de ESPN) ---------- */
 function hex(c){c=(c||'').replace('#','');return /^[0-9a-f]{6}$/i.test(c)?'#'+c.toLowerCase():null}
@@ -710,6 +747,7 @@ function label(m,f,side,L){
     case 'ml':return `Gana ${side==='H'?H:A}`;
     case 'sp':{const t=side==='H'?H:A;return L>=0?`${t} gana por más de ${fmt(L)}`:`${t} ${fmt(L).replace('-','+')} (pierde por menos de ${fmt(-L)} o gana)`}
     case 'sc':return `${L} marca (${side==='h'?H:A})`;
+    case 'pp':{const i=side.indexOf('|'),d=side.slice(0,i),nm=side.slice(i+1);return `${nm}: ${d==='O'?'más':'menos'} de ${fmt(L)} puntos`}
   }
   const unit=UNIT[f[0]],dir=side==='O'?'Más de':'Menos de';
   if(f.length===1)return `${dir} ${ln} ${unit}`;
@@ -737,10 +775,11 @@ const oddsTxt=(lo,hi)=>hi>=1?`cuotas hasta ${odd(lo)}`:`cuotas ${odd(hi)} – ${
 const tenOf=p=>{const n=Math.round(p*10);return n<1?'menos de 1 de cada 10':`≈ ${n} de cada 10`};
 function lvClass(p){return p>=.85?'lv1':p>=.7?'lv2':p>=.55?'lv3':p>=.4?'lv4':'lv5'}
 function range(){const t=TIERS.find(x=>x.id===UI.tier);return t.id==='per'?[UI.thr,1]:[t.lo,t.hi]}
-const rangeTxt=()=>{const [lo,hi]=range();return hi>=1?`≥${pct(lo)}`:`${Math.round(lo*100)}–${Math.round(hi*100)}%`};
+const rangeTxt=()=>{const [lo,hi]=range();return hi>=1?(lo<=0?'sin mínimo':`≥${pct(lo)}`):`${Math.round(lo*100)}–${Math.round(hi*100)}%`};
+const thrTxt=v=>v<=0?'Sin mínimo':v+'%';
 let DATA=null,tab='futbol';
 const UI={subEdit:null,cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
-try{const t=+localStorage.getItem('pizarra-thr');if(t>=.2&&t<=.95)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cu=+localStorage.getItem('pizarra-cushion');if(cu===.05||cu===.1)UI.cushion=cu}catch(e){}
+try{const t=+localStorage.getItem('pizarra-thr');if(t>=0&&t<=.95&&localStorage.getItem('pizarra-thr')!==null)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cu=+localStorage.getItem('pizarra-cushion');if(cu===.05||cu===.1)UI.cushion=cu}catch(e){}
 
 function fixtures(){
   const out=[];
@@ -784,11 +823,11 @@ function buildTiers(){
     const meter=t.risk?`<span class="meter">${[1,2,3,4,5].map(i=>`<i class="${i<=t.risk?'on':''}"></i>`).join('')}<span>${RISK[t.risk]}</span></span>`:'<span class="meter"><span style="margin:0">Tú decides</span></span>';
     return `<button type="button" class="tier" data-tier="${t.id}" style="--t:var(${t.c})" aria-pressed="${UI.tier===t.id}">
       <span class="nm">${t.name}</span>${meter}
-      <span class="rg">${t.id==='per'?'≥'+pct(UI.thr):Math.round(lo*100)+'–'+Math.round(hi*100)+'%'}</span>
+      <span class="rg">${t.id==='per'?(UI.thr<=0?'Sin mínimo':'≥'+pct(UI.thr)):Math.round(lo*100)+'–'+Math.round(hi*100)+'%'}</span>
       <span class="d">${t.d}</span>
       <span class="q">${acc?`Acierto real <b>${pct(acc.r)}</b> <small>(${acc.n.toLocaleString('es-ES')})</small> · `:''}${oddsTxt(lo,hi)}</span></button>`}).join('');
   $('custom').hidden=UI.tier!=='per';
-  $('thr').value=Math.round(UI.thr*100);$('thrv').textContent=Math.round(UI.thr*100)+'%';
+  $('thr').value=Math.round(UI.thr*100);$('thrv').textContent=thrTxt(Math.round(UI.thr*100));
 }
 function backtestFor(){
   const [lo_,hi_]=range(),key=rkey(lo_,hi_);const agg={};let N=0,H=0,P=0;
@@ -899,7 +938,7 @@ function renderDetail(){
   if(soc){const nm={g:'Goles',c:'Córners',k:'Tarjetas',s:'Tiros a puerta',f:'Faltas'};for(const x of ['g','c','k','s','f'])if(P[x])stats.push([nm[x],`${fmt(P[x][0])}–${fmt(P[x][1])}`])}
   else{stats.push(['Marcador',`${Math.round(P.pts[0])}–${Math.round(P.pts[1])}`],['Total',fmt(P.pts[0]+P.pts[1])],['Margen local',`${P.pts[0]>=P.pts[1]?'+':'−'}${fmt(Math.abs(P.pts[0]-P.pts[1]))}`])}
   const best=bestPick(f);
-  const row=([fa,s,L,p],star)=>{const g=GROUP[fa],lk=legKey(k,fa,s,L),inS=SLIP.some(x=>x.id===lk);return `<div class="pick ${lvClass(p)} ${star?'star':''}" style="--c:${gc(g)}" data-pk="${esc(JSON.stringify([fa,s,L]))}"><span class="ring" style="--p:${Math.round(p*100)}" title="Probabilidad ${pct(p)}"><b>${Math.round(p*100)}</b></span><span><span class="g">${star?'★ Mejor opción · ':''}${esc(g)}</span><span class="lb">${esc(label(f,fa,s,L))}</span><span class="x">Sale ${tenOf(p)} veces · cuota justa ${odd(p)} · <b>valor si pagan ${fmt(valueFrom(p),2)} o más</b></span></span><button type="button" class="addleg" data-add="${esc(JSON.stringify([k,fa,s,L]))}" aria-pressed="${inS}" title="${inS?'Quitar del combo':'Añadir a mi combo'}">${inS?'✓':'+'}</button></div>`};
+  const row=([fa,s,L,p],star)=>{const g=GROUP[fa],lk=legKey(k,fa,s,L),inS=SLIP.some(x=>x.id===lk);return `<div class="pick ${lvClass(p)} ${star?'star':''}" style="--c:${gc(g)}" data-pk="${esc(JSON.stringify([fa,s,L]))}"><span class="ring" style="--p:${Math.round(p*100)}" title="Probabilidad ${pct(p)}"><b>${Math.round(p*100)}</b></span><span><span class="g">${star?'★ Mejor opción · ':''}${esc(g)}</span><span class="lb">${esc(label(f,fa,s,L))}</span><span class="x">Sale ${tenOf(p)} veces · cuota justa ${odd(p)} · <b>valor si pagan ${fmt(valueFrom(p),2)} o más</b><span class="comb">Combinable: ${combTxt(fa)}</span></span></span><button type="button" class="addleg" data-add="${esc(JSON.stringify([k,fa,s,L]))}" aria-pressed="${inS}" title="${inS?'Quitar del combo':'Añadir a mi combo'}">${inS?'✓':'+'}</button></div>`};
   const MAX=8,rest=pk.length-MAX;
   const groups=(GROUPS[tab]||[]).filter(g=>f.m.some(x=>GROUP[x[0]]===g));
   if(!groups.includes(UI.mgroup))UI.mgroup=groups[0];
@@ -942,13 +981,35 @@ function formHTML(f,soc){
       return `<div class="hrow"><small>${esc(dt(d))}</small><span class="${home?'':'swap'}">${esc(home?f.h:f.a)} <b>${hs}-${as_}</b> ${esc(home?f.a:f.h)}</span><span class="hw">${wh?'Ganó '+esc(wh):'Empate'}</span></div>`}).join('')}</div>`
       :`<p class="fnone">No se han enfrentado en los últimos meses.</p>`}`;
 }
+function playerTable(f){
+  const k=keyOf(f),pl=f.pl||[],by=new Map();
+  for(const x of f.m){if(x[0]!=='pp')continue;const nm=x[1].slice(x[1].indexOf('|')+1);if(!by.has(nm))by.set(nm,new Map());const m=by.get(nm);if(!m.has(x[2]))m.set(x[2],{});m.get(x[2])[x[1][0]]=x[3]}
+  if(!pl.length)return '<p class="hint">No hay datos de jugadores para este partido.</p>';
+  const ST={'day-to-day':'En duda (día a día)',questionable:'En duda',doubtful:'Dudoso',probable:'Probable'};
+  const cell=(nm,d,L,p)=>{if(p==null)return '<td class="n o">—</td>';const sd=d+'|'+nm,lk=legKey(k,'pp',sd,L),on=SLIP.some(x=>x.id===lk);
+    return `<td class="n"><span class="ppc">${pct(p)}</span><button type="button" class="ppadd" data-add="${esc(JSON.stringify([k,'pp',sd,L]))}" aria-pressed="${on}" title="${on?'Quitar del combo':'Añadir a mi combo'}">${on?'✓':'+'}</button></td>`};
+  let h=`<p class="hint">Los 5 jugadores con más minutos de cada equipo. Proyección = media de la temporada y de los últimos 10 partidos, ajustada por el ritmo del partido y la defensa rival. Combinable: ${combTxt('pp')}.</p>`;
+  for(const [side,nm,season,last10,mins,proj,status] of pl){
+    const lines=[...(by.get(nm)||new Map()).entries()].sort((a,b)=>a[0]-b[0]);
+    const key=lines.filter(([L,v])=>v.O!=null&&v.O>=.75).pop();
+    const warn=status?`<span class="ppwarn">⚠ ${esc(ST[String(status).toLowerCase()]||status)}</span>`:'';
+    h+=`<div class="ppblock"><div class="pphead"><b>${esc(nm)}</b> <small>${esc(side==='h'?f.h:f.a)}</small> ${warn}
+      <p>Promedia <b>${fmt(season)}</b> puntos (últimos 10: ${fmt(last10)}) en ${fmt(mins)} min · proyección hoy <b>${fmt(proj)}</b>.${key?` Más de ${fmt(key[0])}: <b>${pct(key[1].O)}</b>.`:''}</p></div>
+      <div class="tscroll"><table class="mkt pp"><thead><tr><th>Línea</th><th class="n">Más de</th><th class="n">Menos de</th></tr></thead><tbody>
+      ${lines.map(([L,v])=>`<tr><td>${fmt(L)}</td>${cell(nm,'O',L,v.O)}${cell(nm,'U',L,v.U)}</tr>`).join('')}</tbody></table></div></div>`;
+  }
+  const outs=(f.out||[]).map(([sd,nm])=>`${esc(nm)} (${esc(sd==='h'?f.h:f.a)})`);
+  if(outs.length)h+=`<p class="hint">Bajas según el parte de lesiones de ESPN, excluidas: ${outs.join(', ')}.</p>`;
+  return h;
+}
 function marketTable(f){
+  if(UI.mgroup==='Puntos por jugador')return playerTable(f);
   const [lo,hi]=range(),by=new Map();
   for(const x of f.m){if(GROUP[x[0]]!==UI.mgroup)continue;if(!by.has(x[0]))by.set(x[0],[]);by.get(x[0]).push(x)}
   let h='<table class="mkt"><tbody>';
   for(const fam of FAMORDER){const L=by.get(fam);if(!L)continue;
     L.sort((a,b)=>(typeof a[2]==='number'&&typeof b[2]==='number')?(a[1]===b[1]?a[2]-b[2]:a[1]<b[1]?-1:1):b[3]-a[3]);
-    h+=`<tr class="fam" style="--c:${gc(GROUP[fam])}"><td colspan="3">${esc(FAMNAME[fam]||fam)}</td></tr>`+L.map(([fa,s,l,p])=>`<tr class="${p>=lo&&(hi>=1||p<hi)?'in':''}" style="--c:${gc(GROUP[fam])}"><td>${esc(label(f,fa,s,l))}</td><td class="n"><span class="bar1"><i style="width:${Math.round(p*100)}%"></i></span>${pct(p)}</td><td class="o">${odd(p)}</td></tr>`).join('')}
+    h+=`<tr class="fam" style="--c:${gc(GROUP[fam])}"><td colspan="3">${esc(FAMNAME[fam]||fam)} <span class="combf">Combinable: ${combTxt(fam)}</span></td></tr>`+L.map(([fa,s,l,p])=>`<tr class="${p>=lo&&(hi>=1||p<hi)?'in':''}" style="--c:${gc(GROUP[fam])}"><td>${esc(label(f,fa,s,l))}</td><td class="n"><span class="bar1"><i style="width:${Math.round(p*100)}%"></i></span>${pct(p)}</td><td class="o">${odd(p)}</td></tr>`).join('')}
   return h+'</tbody></table><p class="hint" style="margin-top:6px">Probabilidad y cuota mínima. En color, las que encajan con tu tipo de apuesta.</p>';
 }
 function openMatch(k){
@@ -971,7 +1032,7 @@ function route(){
   if(DATA){if(tab!=='tenis')buildFilters();render();if(typeof paintSlip==='function')paintSlip();if(typeof pollLive==='function')pollLive()}
 }
 document.addEventListener('input',e=>{
-  if(e.target.id==='thr'){UI.thr=+e.target.value/100;$('thrv').textContent=e.target.value+'%';try{localStorage.setItem('pizarra-thr',UI.thr)}catch(_){}buildTiers();render()}
+  if(e.target.id==='thr'){UI.thr=+e.target.value/100;$('thrv').textContent=thrTxt(+e.target.value);try{localStorage.setItem('pizarra-thr',UI.thr)}catch(_){}buildTiers();render()}
   if(e.target.id==='q'){clearTimeout(window._qT);const v=e.target.value.trim();window._qT=setTimeout(()=>{UI.q=v;UI.shown=60;render()},220)}
 });
 document.addEventListener('change',e=>{
@@ -1019,10 +1080,11 @@ function toggleLeg(k,fa,s,L){
   document.querySelectorAll('[data-add]').forEach(b=>{const [kk,a,b2,c]=JSON.parse(b.dataset.add);const on=SLIP.some(x=>x.id===legKey(kk,a,b2,c));b.setAttribute('aria-pressed',on);b.textContent=on?'✓':'+';b.title=on?'Quitar del combo':'Añadir a mi combo'});
 }
 function profileOf(P){return P>=.75?['Segura','--t1']:P>=.55?['Media','--t2']:['Arriesgada','--t5']}
-const pctP=P=>(P<.1?fmt(P*100,1):fmt(P*100,0))+'%';
-const fairF=P=>{const f=1/P;return f>=10?fmt(f,1):fmt(f,2)};
+const pctP=P=>{const v=P*100;return v>=10?fmt(v,0)+'%':v>=.1?fmt(v,1)+'%':v>=.001?v.toPrecision(2).replace('.',',')+'%':'menos de 0,001%'};
+const fairF=P=>{const f=1/P;return f>=1000?Math.round(f).toLocaleString('de-DE'):f>=10?fmt(f,1):fmt(f,2)};
 const outOf100=P=>P*100<.5?'menos de 1':String(Math.round(P*100));
-function comboSentence(n,P){const [prof]=profileOf(P);return `Tu combo de ${n} ${n===1?'elección':'elecciones'}: probabilidad real ${pctP(P)}. De cada 100 veces, sale unas ${outOf100(P)}. Cuota justa: ${fairF(P)}. Perfil: ${prof.toLowerCase()}.`}
+const timesTxt=P=>{const v=P*100;return v>=.5?`De cada 100 veces, sale unas ${Math.round(v)}`:v>=.05?`De cada 100 veces, sale 0 o 1 (unas ${Math.max(1,Math.round(v*10))} de cada 1.000)`:'De cada 100 veces, sale 0 o 1 (menos de 1 de cada 1.000)'};
+function comboSentence(n,P){const [prof]=profileOf(P);return `Tu combo de ${n} ${n===1?'elección':'elecciones'}: probabilidad real ${pctP(P)}. ${timesTxt(P)}. Cuota justa: ${fairF(P)}. Perfil: ${prof.toLowerCase()}.`}
 const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(/\$/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return isFinite(x)?x:NaN};
 const money=x=>'$'+x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function slipCalc(){
@@ -1035,11 +1097,13 @@ function slipCalc(){
     l.weak=l.sub.p<.65||run<before*.75;steps.push(i)});
   const byMatch={};legs.forEach(l=>{if(!l.manual)byMatch[l.k]=(byMatch[l.k]||0)+1});
   const corr=Object.values(byMatch).some(n=>n>1);
-  return {legs,P,Po,steps,corr};
+  // puntos de un jugador + ganador, hándicap o puntos de su mismo partido: muy relacionados
+  const corrPP=legs.some(l=>l.fa==='pp'&&legs.some(o=>o!==l&&o.k===l.k&&['ml','sp','t','th','ta','pp'].includes(o.fa)));
+  return {legs,P,Po,steps,corr,corrPP};
 }
 function paintSlip(){
   const fab=$('slipfab'),el=$('slip');
-  const {legs,P,Po,steps,corr}=slipCalc();
+  const {legs,P,Po,steps,corr,corrPP}=slipCalc();
   fab.hidden=false;
   fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
   paintComboSec(legs,P,corr,Po,steps);
@@ -1060,18 +1124,20 @@ function paintSlip(){
   el.innerHTML=`<div class="slip-in">
     <div class="sh"><h2>Mi combo</h2><button type="button" class="dclose" data-slipclose>✕</button></div>
     ${legs.length?`<ol class="legs">${legs.map((l,i)=>legHTML(l,i)).join('')}</ol>`
-      :`<p class="hint">Pulsa <b>+</b> en las selecciones de cada partido para añadirlas, o usa «Sugerir combo para mi perfil».</p>`}
-    <div class="sugg"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button>${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
+      :`<p class="hint">Pulsa <b>+</b> en las selecciones de cada partido para añadirlas, o usa «Armar combo automático».</p>`}
+    ${builderHTML()}
+    <div class="sugg">${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
     ${legs.length?`<div class="realp" style="--pc:var(${pc})">
       ${steps.length?`<div class="subsum"><span><b>Combo original (recomendado):</b> ${legs.length} ${legs.length===1?'selección':'selecciones'}, probabilidad real ${pctP(Po)}, cuota justa ${fairF(Po)}.</span>
         <span><b>Sustituciones aplicadas:</b></span><ul>${steps.map(i=>{const l=legs[i];return `<li>${esc(l.label)} (${pct(l.p)}) → ${esc(l.sub.name)} (${pct(l.sub.p)}): el combo baja de ${pctP(l.from)} a ${pctP(l.to)}.</li>`}).join('')}</ul>
         <span><b>Combo sustituido:</b> probabilidad real ${pctP(P)}, cuota justa ${fairF(P)}.</span></div>`:''}
       <span class="lbl">${steps.length?'Tu probabilidad real con las sustituciones':'Tu probabilidad real de ganar'}</span>
       <b>${pctP(P)}</b>
-      <span>De cada 100 veces, sale unas <b>${outOf100(P)}</b>.</span>
+      <span>${timesTxt(P)}.</span>
       <span class="chip2">${prof}</span><span>Cuota justa del combo: <b>${fairF(P)}</b></span>
       <span class="sent">${esc(comboSentence(legs.length,P))}</span>
       ${corr?'<span class="warn2">Hay varias selecciones del mismo partido: están relacionadas y la probabilidad real puede ser algo distinta.</span>':''}
+      ${corrPP?'<span class="warn2 strong">⚠ Combinas puntos de un jugador con el ganador, el hándicap o los puntos de su mismo partido. Están muy relacionados (si su equipo anota mucho, él suele anotar más), así que la probabilidad real del combo puede ser bastante distinta de la calculada.</span>':''}
       <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.pe*100)+'%').join(' × ')}.${steps.length?' En las sustituidas se usa la probabilidad que escribiste (la de Kalshi): es el precio del mercado, no una estimación del modelo.':''}</span></div>
     <div class="payrow"><label class="f" for="stake">Cuánto apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
       <label class="f" for="pay">Pago máximo ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
@@ -1090,7 +1156,7 @@ function legHTML(l,i){
     body=`<span class="lt"><span class="subline"><span class="rec">Recomendado: ${esc(l.label)} (${pct(l.p)})</span> <span class="arr">→</span> <b>Usado en Kalshi: ${esc(l.sub.name)} (${pct(l.sub.p)})</b></span>
       <small>${esc(l.match||'Selección manual')} · el combo baja de ${pctP(l.from)} a ${pctP(l.to)}</small></span>`;
   }else{
-    body=`<span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':''}</small></span>`;
+    body=`<span class="lt"><b>${esc(l.label)}</b><small>${esc(l.match||'Selección manual')}${l.manual?' · tu estimación':` · ${combTxt(l.fa)}`}</small></span>`;
   }
   const acts=`<span class="lacts"><button type="button" class="lsub" data-subedit="${i}" aria-expanded="${editing}">${l.sub?'Editar':'Sustituir'}</button><button type="button" class="lx" data-rmleg="${i}" aria-label="Quitar">✕</button></span>`;
   const warn=l.sub&&l.weak?`<div class="weak">⚠ Esta sustitución debilita mucho el combo${l.sub.p<.65?` (el sustituto solo tiene ${pct(l.sub.p)})`:''}${l.to<l.from*.75?`: baja el combo un ${Math.round((1-l.to/l.from)*100)}%`:''}. Considera quitar esta selección. <button type="button" class="btn3" data-rmleg="${i}">Quitar y recalcular</button></div>`:'';
@@ -1104,7 +1170,7 @@ function legHTML(l,i){
 function paintComboSec(legs,P,corr,Po,steps){
   const el=$('combosec');if(!el)return;
   if(tab==='tenis'||!DATA){el.hidden=true;return}el.hidden=false;
-  if(!legs.length){el.innerHTML=`<div class="cs-main"><h2>Mi combo</h2><p>Pulsa <b>+</b> en las selecciones de los partidos que quieras combinar y aquí verás tu <b>probabilidad real</b> de ganarlo todo junto, su cuota justa y si tiene valor.</p></div><div class="cs-act"><button type="button" class="btn2" data-suggest>★ Sugerir combo para mi perfil</button></div>`;return}
+  if(!legs.length){el.innerHTML=`<div class="cs-main"><h2>Mi combo</h2><p>Pulsa <b>+</b> en las selecciones de los partidos que quieras combinar y aquí verás tu <b>probabilidad real</b> de ganarlo todo junto, su cuota justa y si tiene valor.</p></div><div class="cs-act"><button type="button" class="btn2" data-suggest>★ Armar combo automático</button></div>`;return}
   const [prof,pc]=profileOf(P),stake=num(SLIPIN.stake),pay=num(SLIPIN.pay);
   let v='';if(isFinite(stake)&&isFinite(pay)&&stake>0&&pay>stake){const ok=(pay/stake)>=(1/P)*(1+UI.cushion);v=`<span class="cs-v ${ok?'ok':'no'}">${ok?'✓ Tiene valor':'✗ Sin valor'} · pago implica ${pctP(stake/pay)}</span>`}
   el.innerHTML=`<div class="cs-main" style="--pc:var(${pc})"><h2>Mi combo</h2>
@@ -1114,13 +1180,61 @@ function paintComboSec(legs,P,corr,Po,steps){
     ${corr?'<p class="warn2">Hay varias selecciones del mismo partido: están relacionadas.</p>':''}${v}</div>
     <div class="cs-act"><span class="cs-big" style="color:var(${pc})">${pctP(P)}</span><span class="chip2" style="background:var(${pc})">${prof}</span><button type="button" class="btn2" data-opencombo>Ver y editar</button></div>`;
 }
-function suggestCombo(){
-  const t=TIERS.find(x=>x.id===UI.tier),floor=t.id==='per'?UI.thr:t.lo;
-  const cands=filtered().filter(f=>UI.comp==='all'||f.src+'|'+f.lg===UI.comp).map(f=>{const b=bestPick(f);return b?{f,b,sc:b[3]*reliability(GROUP[b[0]],b[3])}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
-  SLIP=[];let P=1;
-  for(const c of cands){const np=P*c.b[3];if(SLIP.length>=2&&np<floor)break;if(SLIP.length>=10)break;
-    SLIP.push({id:legKey(keyOf(c.f),c.b[0],c.b[1],c.b[2]),k:keyOf(c.f),fa:c.b[0],s:c.b[1],L:c.b[2],p:c.b[3],label:label(c.f,c.b[0],c.b[1],c.b[2]),match:c.f.h+' – '+c.f.a,t:c.f.t});P=np;
-    if(P<floor)break}
+/* ---------- Armar combo automático: el usuario elige cuántas líneas y qué tipos de mercado ---------- */
+const CB_TYPES={
+  futbol:[{id:'res',n:'Ganador',f:['res']},{id:'dc',n:'Doble oportunidad',f:['dc']},{id:'g',n:'Goles más/menos (0,5 – 4,5)',f:['g'],max:4.5},
+    {id:'gt',n:'Goles por equipo',f:['gh','ga']},{id:'btts',n:'Ambos marcan',f:['btts']},{id:'c',n:'Córners (más/menos)',f:['c','ch','ca']},
+    {id:'k',n:'Tarjetas (más/menos)',f:['k','kh','ka']},{id:'f',n:'Faltas (más/menos)',f:['f','fh','fa']},{id:'s',n:'Tiros a puerta (más/menos)',f:['s','sh','sa']},
+    {id:'sc',n:'Goleador (marca en cualquier momento)',f:['sc']}],
+  americano:[{id:'ml',n:'Ganador',f:['ml']},{id:'sp',n:'Hándicap',f:['sp']},{id:'t',n:'Puntos totales',f:['t']},{id:'tt',n:'Puntos por equipo',f:['th','ta']}],
+  baloncesto:[{id:'ml',n:'Ganador',f:['ml']},{id:'sp',n:'Hándicap',f:['sp']},{id:'t',n:'Puntos totales',f:['t']},{id:'tt',n:'Puntos por equipo',f:['th','ta']},{id:'pp',n:'Puntos por jugador',f:['pp']}]};
+UI.cb={n:10,types:new Set(),minP:0,book:'any',scope:'all',msg:'',bad:false,open:false};
+function builderHTML(){
+  const cb=UI.cb,types=CB_TYPES[tab]||[];
+  if(!types.length)return '';
+  return `<details class="builder" id="builder"${cb.open?' open':''}><summary>★ Armar combo automático</summary><div class="bgrid">
+    <label class="f" for="cbn">Cuántas líneas<span class="nrow"><input type="range" id="cbn" min="2" max="50" value="${cb.n}"><input type="number" id="cbn2" min="2" max="50" value="${cb.n}" inputmode="numeric" aria-label="Número de líneas"></span></label>
+    <fieldset class="cbtypes"><legend>Tipos de mercado (elige al menos uno)</legend>${types.map(t=>`<label class="cbt"><input type="checkbox" data-cbt="${t.id}"${cb.types.has(t.id)?' checked':''}> ${esc(t.n)} <small>${combTxt(t.f[0])}</small></label>`).join('')}</fieldset>
+    <div class="cbrow"><label class="f" for="cbmin">Probabilidad mínima por selección<select id="cbmin">${[[0,'Sin mínimo'],[.5,'50 %'],[.6,'60 %'],[.7,'70 %'],[.8,'80 %'],[.9,'90 %']].map(([v,t])=>`<option value="${v}"${cb.minP===v?' selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="f" for="cbbook">Combinable en<select id="cbbook"><option value="any"${cb.book==='any'?' selected':''}>Cualquier casa</option><option value="kalshi"${cb.book==='kalshi'?' selected':''}>Solo combinables en Kalshi</option><option value="betplay"${cb.book==='betplay'?' selected':''}>Solo combinables en BetPlay</option></select></label>
+      <label class="f" for="cbscope">Partidos<select id="cbscope"><option value="all"${cb.scope==='all'?' selected':''}>Todos los de este deporte</option><option value="comp"${cb.scope==='comp'?' selected':''}>Solo la competición elegida</option></select></label></div>
+    <button type="button" class="btn2 big" data-build>Armar combo de ${cb.n} líneas</button>
+    <p class="hint ${cb.bad?'bad':''}" id="cbmsg">${esc(cb.msg||'Elige los mercados de mayor probabilidad de los tipos marcados, prefiriendo partidos distintos. Reemplaza el combo actual.')}</p>
+  </div></details>`;
+}
+function buildCombo(){
+  const cb=UI.cb,defs=(CB_TYPES[tab]||[]).filter(t=>cb.types.has(t.id));
+  const say=(m,bad)=>{cb.msg=m;cb.bad=!!bad;const el=$('cbmsg');if(el){el.textContent=m;el.classList.toggle('bad',!!bad)}};
+  if(!defs.length){say('Elige al menos un tipo de mercado para armar el combo.',true);return}
+  const famDef=new Map();defs.forEach(d=>d.f.forEach(fa=>famDef.set(fa,d)));
+  const now=Date.now(),N=Math.max(2,Math.min(50,cb.n|0));
+  let fx=filtered().filter(f=>Date.parse(f.t)>now);
+  if(cb.scope==='comp'&&UI.comp&&UI.comp!=='all')fx=fx.filter(f=>UI.comp==='fav'?(typeof isFavMatch==='function'&&isFavMatch(f)):f.src+'|'+f.lg===UI.comp);
+  // candidatos de cada partido, de mayor a menor probabilidad
+  const queues=fx.map(f=>{
+    const dudosos=new Set((f.pl||[]).filter(x=>x[6]).map(x=>x[1]));
+    const c=f.m.filter(([fa,sd,L,p])=>{const d=famDef.get(fa);if(!d||p<cb.minP||!combOk(fa,cb.book))return false;
+      if(d.max!=null&&typeof L==='number'&&L>d.max)return false;
+      if(fa==='pp'&&dudosos.has(sd.slice(sd.indexOf('|')+1)))return false;   // jugadores en duda: fuera del sugeridor
+      return true}).sort((a,b)=>b[3]-a[3]);
+    return {f,c,used:new Set()};
+  }).filter(q=>q.c.length);
+  const famKey=(fa,sd,L)=>fa==='pp'?'pp|'+sd.slice(sd.indexOf('|')+1):fa==='sc'?'sc|'+L:fa;   // una línea por mercado (o por jugador) en cada partido
+  const chosen=[];
+  // ronda a ronda: primero lo mejor de cada partido (partidos distintos), luego la siguiente opción de cada uno
+  while(chosen.length<N){
+    const round=[];
+    for(const q of queues){const x=q.c.find(m=>!q.used.has(famKey(m[0],m[1],m[2])));if(x)round.push({q,x})}
+    if(!round.length)break;
+    round.sort((a,b)=>b.x[3]-a.x[3]);
+    for(const {q,x} of round){if(chosen.length>=N)break;q.used.add(famKey(x[0],x[1],x[2]));chosen.push({f:q.f,x})}
+  }
+  if(!chosen.length){say('No hay mercados de los tipos elegidos con esos filtros. Prueba a marcar más tipos, quitar el mínimo o ampliar a todos los partidos.',true);return}
+  SLIP=chosen.map(({f,x})=>({id:legKey(keyOf(f),x[0],x[1],x[2]),k:keyOf(f),fa:x[0],s:x[1],L:x[2],p:x[3],label:label(f,x[0],x[1],x[2]),match:f.h+' – '+f.a,t:f.t}));
+  const P=SLIP.reduce((a,l)=>a*l.p,1),nm=new Set(SLIP.map(l=>l.k)).size;
+  cb.msg=(chosen.length<N?`Solo había ${chosen.length} mercados con esos filtros: faltaron ${N-chosen.length}. `:`Combo de ${chosen.length} líneas armado. `)+
+    `${nm} partido${nm===1?'':'s'} distinto${nm===1?'':'s'}. ${chosen.length} selecciones: ${pctP(P)}. ${timesTxt(P)}.`;
+  cb.bad=chosen.length<N;
   saveSlip();paintSlip();if(UI.sel)renderDetail();
 }
 $('slipfab').addEventListener('click',()=>{UI.slipOpen=!UI.slipOpen;paintSlip()});
@@ -1135,7 +1249,9 @@ document.addEventListener('click',e=>{
     if(!name||!(p>0&&p<1)){$('subprev').textContent='Escribe el nombre del mercado y una probabilidad entre 1 y 99.';$('subprev').classList.add('err');return}
     SLIP[i].sub={name,p};UI.subEdit=null;saveSlip();paintSlip();return}
   if(e.target.closest('[data-clear]')){SLIP=[];saveSlip();paintSlip();if(UI.sel)renderDetail();return}
-  if(e.target.closest('[data-suggest]')){suggestCombo();return}
+  if(e.target.closest('[data-suggest]')){UI.slipOpen=true;UI.cb.open=true;paintSlip();const b=$('builder');if(b)b.scrollIntoView({block:'start'});return}
+  if(e.target.closest('[data-build]')){buildCombo();return}
+  const cbt=e.target.closest('[data-cbt]');if(cbt){cbt.checked?UI.cb.types.add(cbt.dataset.cbt):UI.cb.types.delete(cbt.dataset.cbt);return}
   if(e.target.closest('[data-opencombo]')){UI.slipOpen=true;paintSlip();return}
   if(e.target.closest('[data-addmanual]')){const d=$('mdesc').value.trim(),p=num($('mprob').value)/100;if(!d||!(p>0&&p<1))return;
     SLIP.push({id:'m'+Date.now(),manual:true,p,label:d,match:''});saveSlip();paintSlip();return}
@@ -1147,6 +1263,17 @@ document.addEventListener('input',e=>{
     else pv.textContent='Escribe la probabilidad que muestra Kalshi para ese mercado.';return}
   if(e.target.id==='stake'||e.target.id==='pay'){SLIPIN[e.target.id]=e.target.value;saveSlip();
     const pos=e.target.selectionStart,id=e.target.id;paintSlip();const el=$(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}
+});
+document.addEventListener('toggle',e=>{if(e.target.id==='builder')UI.cb.open=e.target.open},true);
+document.addEventListener('input',e=>{
+  if(e.target.id==='cbn'||e.target.id==='cbn2'){let v=parseInt(e.target.value,10);if(!isFinite(v))return;v=Math.max(2,Math.min(50,v));UI.cb.n=v;
+    const o=$(e.target.id==='cbn'?'cbn2':'cbn');if(o)o.value=v;const b=document.querySelector('[data-build]');if(b)b.textContent=`Armar combo de ${v} líneas`}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='cbn2'){const v=Math.max(2,Math.min(50,parseInt(e.target.value,10)||2));e.target.value=v;UI.cb.n=v;$('cbn').value=v}
+  if(e.target.id==='cbmin')UI.cb.minP=+e.target.value;
+  if(e.target.id==='cbbook')UI.cb.book=e.target.value;
+  if(e.target.id==='cbscope')UI.cb.scope=e.target.value;
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='cushion'){UI.cushion=+e.target.value;try{localStorage.setItem('pizarra-cushion',UI.cushion)}catch(_){}if(UI.sel)renderDetail();paintSlip()}
@@ -1182,6 +1309,7 @@ function settleJS(fa,s,L,x){
     case 'ml':return (gh>ga)===(s==='H');
     case 'sp':return s==='H'?gh-ga>L:ga-gh>L;
     case 'sc':return x.sc?x.sc.some(([n,sd])=>n===L&&sd===s):null;
+    case 'pp':return null;   // los puntos de cada jugador no vienen en el marcador en directo
   }
   const st={g:'g',t:'g',c:'c',k:'k',s:'s',f:'f'}[fa[0]],v=x[st];if(!v)return null;
   const val=fa.length===1?v[0]+v[1]:(fa[1]==='h'?v[0]:v[1]);
