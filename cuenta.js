@@ -38,6 +38,7 @@
   .accbox .msg{font-size:.88rem;margin:0}.accbox .msg.bad{color:var(--bad)}.accbox .msg.ok{color:var(--good)}
   .accbox .fine{font-size:.78rem;color:var(--muted);margin:0}
   .accbox .fine a{color:var(--brand2)}
+  .accbox .acclink{font:inherit;font-size:.86rem;font-weight:700;border:0;background:none;color:var(--brand2);cursor:pointer;padding:0;align-self:center}
   .accstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .accstats div{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column}
   .accstats b{font-family:var(--f-display);font-style:italic;font-weight:900;font-size:1.7rem;line-height:1}
@@ -87,10 +88,36 @@
     if (/rate limit|too many/i.test(m)) return 'Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.';
     if (/invalid email|unable to validate email/i.test(m)) return 'Ese correo no parece válido.';
     if (/fetch|network/i.test(m)) return 'Sin conexión. Inténtalo cuando tengas red.';
+    if (/error sending|smtp|recovery email/i.test(m)) return 'No se pudo enviar el correo. El servicio de correo de la app todavía no está listo; inténtalo más tarde.';
+    if (/only request this after|security purposes/i.test(m)) return 'Espera unos segundos antes de pedir otro enlace.';
+    if (/should be different/i.test(m)) return 'La nueva contraseña debe ser distinta de la anterior.';
+    if (/session.*missing|expired|invalid.*token/i.test(m)) return 'El enlace ha caducado o ya se usó. Pide uno nuevo con «¿Olvidaste tu contraseña?».';
     return m;
   };
 
   function paintModal(msg, ok) {
+    if (mode === 'newpass') {   // llegó desde el enlace del correo de recuperación
+      modal.innerHTML = `<form class="accbox" id="accform" novalidate>
+        <div class="top"><h2>Nueva contraseña</h2><button type="button" class="dclose" data-accclose>✕</button></div>
+        <p class="fine">Escribe tu nueva contraseña${ACC.user && ACC.user.email ? ' para <b>' + escH(ACC.user.email) + '</b>' : ''}.</p>
+        <label for="acc-pass">Nueva contraseña<input id="acc-pass" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres"></label>
+        <label for="acc-pass2">Repítela<input id="acc-pass2" type="password" autocomplete="new-password" minlength="6" required></label>
+        <button class="primary" type="submit" id="acc-go">Guardar contraseña</button>
+        <p class="msg ${ok ? 'ok' : 'bad'}" id="acc-msg">${escH(msg || '')}</p>
+      </form>`;
+      return;
+    }
+    if (!ACC.user && mode === 'forgot') {
+      modal.innerHTML = `<form class="accbox" id="accform" novalidate>
+        <div class="top"><h2>Recuperar contraseña</h2><button type="button" class="dclose" data-accclose>✕</button></div>
+        <p class="fine">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
+        <label for="acc-email">Correo<input id="acc-email" type="email" autocomplete="email" inputmode="email" required placeholder="tu@correo.com"></label>
+        <button class="primary" type="submit" id="acc-go">Enviarme el enlace</button>
+        <p class="msg ${ok ? 'ok' : 'bad'}" id="acc-msg">${escH(msg || '')}</p>
+        <button type="button" class="accgh" data-mode="login">← Volver a entrar</button>
+      </form>`;
+      return;
+    }
     if (!ACC.user) {
       modal.innerHTML = `<form class="accbox" id="accform" novalidate>
         <div class="top"><h2>${mode === 'login' ? 'Entrar' : 'Crear cuenta'}</h2><button type="button" class="dclose" data-accclose>✕</button></div>
@@ -99,6 +126,7 @@
         <label for="acc-email">Correo<input id="acc-email" type="email" autocomplete="email" inputmode="email" required placeholder="tu@correo.com"></label>
         <label for="acc-pass">Contraseña<input id="acc-pass" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required placeholder="Mínimo 6 caracteres"></label>
         <button class="primary" type="submit" id="acc-go">${mode === 'login' ? 'Entrar' : 'Crear mi cuenta'}</button>
+        ${mode === 'login' ? '<button type="button" class="acclink" data-mode="forgot">¿Olvidaste tu contraseña?</button>' : ''}
         <p class="msg ${ok ? 'ok' : 'bad'}" id="acc-msg">${escH(msg || '')}</p>
         <p class="fine">Con tu cuenta se guardan tus favoritos, pronósticos, combos y ajustes, y los ves en cualquier dispositivo. Solo tú puedes ver tus datos. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</p>
       </form>`;
@@ -140,6 +168,7 @@
   });
   modal.addEventListener('submit', async e => {
     e.preventDefault();
+    if (mode === 'forgot' || mode === 'newpass') return recoverySubmit();
     const email = $$('acc-email').value.trim(), pass = $$('acc-pass').value, go = $$('acc-go'), msg = $$('acc-msg');
     if (!email || pass.length < 6) { msg.className = 'msg bad'; msg.textContent = 'Escribe tu correo y una contraseña de al menos 6 caracteres.'; return }
     go.disabled = true; msg.textContent = '';
@@ -158,6 +187,31 @@
     } catch (err) { msg.className = 'msg bad'; msg.textContent = ES(err.message) }
     finally { if ($$('acc-go')) $$('acc-go').disabled = false }
   });
+
+  async function recoverySubmit() {
+    const go = $$('acc-go'), msg = $$('acc-msg');
+    const fail = t => { msg.className = 'msg bad'; msg.textContent = t };
+    if (mode === 'forgot') {
+      const email = $$('acc-email').value.trim();
+      if (!email) return fail('Escribe el correo de tu cuenta.');
+      go.disabled = true; msg.textContent = '';
+      try {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname.replace(/index\.html$/, '') });
+        if (error) throw error;
+        msg.className = 'msg ok'; msg.textContent = 'Listo. Si hay una cuenta con ese correo, te llegará un enlace en unos minutos (mira también en spam). Ábrelo en este mismo dispositivo.';
+      } catch (err) { fail(ES(err.message)) } finally { go.disabled = false }
+      return;
+    }
+    const p1 = $$('acc-pass').value, p2 = $$('acc-pass2').value;
+    if (p1.length < 6) return fail('La contraseña debe tener al menos 6 caracteres.');
+    if (p1 !== p2) return fail('Las dos contraseñas no coinciden.');
+    go.disabled = true; msg.textContent = '';
+    try {
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) throw error;
+      mode = 'login'; close(); toast('🔒 Contraseña actualizada. Ya has entrado.');
+    } catch (err) { fail(ES(err.message)) } finally { if ($$('acc-go')) $$('acc-go').disabled = false }
+  }
 
   function paintHeader() {
     btn.textContent = ACC.user ? '👤 ' + ((ACC.profile && ACC.profile.display_name) || 'Mi cuenta').slice(0, 14) : '👤 Entrar';
@@ -372,6 +426,7 @@
   sb.auth.onAuthStateChange(async (ev, session) => {
     const prev = ACC.user && ACC.user.id;
     ACC.user = session ? session.user : null;
+    if (ev === 'PASSWORD_RECOVERY') { mode = 'newpass'; open() }   // abrió el enlace del correo de recuperación
     if ((ACC.user && ACC.user.id) !== prev) {
       await loadAll(); paintHeader();
       if (DATA && tab !== 'tenis') render();
