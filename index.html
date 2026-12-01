@@ -616,6 +616,21 @@ details.flist summary{font-size:.82rem}
 .cbsh b{font-family:var(--f-display);font-style:italic;font-weight:900;text-transform:uppercase;font-size:1.05rem}
 .lnk{font:inherit;font-size:.8rem;font-weight:800;border:0;background:none;color:var(--brand2);cursor:pointer;padding:2px}
 .cblgs{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.sliptools{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+@media (max-width:480px){.sliptools{grid-template-columns:1fr 1fr}.sliptools .btn2{grid-column:1/-1}}
+.sliptools select{font:inherit;font-size:.88rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:7px 8px;text-transform:none;letter-spacing:0}
+.copyfb{width:100%;min-height:140px;font:inherit;font-size:.82rem;color:var(--ink);background:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:8px}
+.houseguide{font-size:.84rem;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)}
+.houseguide summary{font-weight:800;color:var(--brand2);cursor:pointer}
+.houseguide ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
+.housewarn{font-size:.84rem;font-weight:700;color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent);border:1px solid color-mix(in srgb,var(--bad) 40%,var(--line));border-radius:10px;padding:8px 10px}
+.housetr{grid-column:1/-1;font-size:.78rem;font-weight:700;color:var(--brand2)}
+.housebad{grid-column:1/-1;font-size:.78rem;font-weight:700;color:var(--bad)}
+.lgrp{display:flex;flex-direction:column;gap:6px}
+.lgrp h4{font-family:var(--f-display);font-style:italic;font-weight:900;text-transform:uppercase;font-size:1.05rem;margin:6px 0 0;letter-spacing:.03em}
+.mgrp{display:flex;flex-direction:column;gap:5px;border-left:3px solid color-mix(in srgb,var(--brand2) 45%,var(--line));padding-left:8px}
+.mgh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.86rem}
+.mgh small{color:var(--muted);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -727,6 +742,54 @@ const COMB={res:['y','y'],ml:['y','y'],dnb:['?','y'],dc:['?','y'],g:['?','y'],gh
 const CMARK={y:'✓',n:'✗','?':'?'};
 const combTxt=fa=>{const c=COMB[fa]||['?','?'];return `Kalshi ${CMARK[c[0]]} · BetPlay ${CMARK[c[1]]}`};
 const combOk=(fa,book)=>book==='any'||(COMB[fa]||['?','?'])[book==='kalshi'?0:1]==='y';
+/* Reglas de cada casa para combinar dentro de un mismo partido. Edítalas aquí:
+   - guia: frases cortas que se muestran junto al combo.
+   - sinMercado: familias de mercado que esa casa no tiene (no se pueden poner).
+   - maxPorPartido: máximo de selecciones del mismo partido (null = sin límite conocido).
+   - prohibidas: grupos de familias que no se pueden combinar juntas en el mismo partido.
+   - traduccion: cómo se busca la selección en esa casa ({L} local, {V} visitante). */
+const HOUSE_RULES={
+  kalshi:{nombre:'Kalshi',
+    guia:['Permite varias selecciones del mismo partido (por ejemplo, ganador + cantidad de goles).',
+          'No tiene mercados de córners: ninguna selección de córners se puede poner.',
+          'La doble oportunidad «gana cualquiera de los dos» se pone en la sección Empate marcando «No».'],
+    sinMercado:{c:'córners',ch:'córners',ca:'córners'},
+    maxPorPartido:null,
+    prohibidas:[],
+    traduccion:{'dc|12':'En Kalshi: sección Empate, marcar «No»','dc|1X':'En Kalshi: «Gana {V}», marcar «No»','dc|X2':'En Kalshi: «Gana {L}», marcar «No»',
+                'res|D':'En Kalshi: sección Empate, marcar «Sí»'}},
+  betplay:{nombre:'BetPlay',
+    guia:['En un mismo partido permite combinar ganador a 90 minutos + goles + córners (esquinas).',
+          'No permite combinar ganador de la primera mitad + ganador de la segunda mitad + goles en el mismo partido.',
+          'La doble oportunidad «gana cualquiera de los dos» se elige directamente con ese nombre.'],
+    sinMercado:{},
+    maxPorPartido:null,
+    prohibidas:[{familias:['res1h','res2h','g'],texto:'ganador 1.ª mitad + ganador 2.ª mitad + goles'}],
+    traduccion:{'dc|12':'En BetPlay: «Gana cualquiera de los dos»','dc|1X':'En BetPlay: doble oportunidad «{L} o empate»','dc|X2':'En BetPlay: doble oportunidad «{V} o empate»',
+                'c|O':'En BetPlay: esquinas (córners) totales','c|U':'En BetPlay: esquinas (córners) totales'}}
+};
+const SPORT_LABEL=f=>f?(f.src==='futbol'?f.lg:f.srcLabel):'';
+/* avisos de la casa elegida para cada selección del combo */
+function houseCheck(legs,book){
+  const H=HOUSE_RULES[book];if(!H)return {notes:new Map(),issues:[]};
+  const notes=new Map(),issues=[],fxBy=new Map(allFx().map(f=>[keyOf(f),f]));
+  const add=(i,t,warn)=>{const n=notes.get(i)||{warn:[],tr:''};if(warn)n.warn.push(t);else n.tr=t;notes.set(i,n)};
+  const byMatch=new Map();
+  legs.forEach((l,i)=>{
+    if(l.manual||l.sub)return;   // las sustituidas ya están adaptadas a la casa
+    const f=fxBy.get(l.k);
+    if(H.sinMercado[l.fa]){add(i,`${H.nombre} no tiene mercados de ${H.sinMercado[l.fa]}: esta selección no se puede poner.`,true);issues.push(i)}
+    const tr=H.traduccion[l.fa+'|'+l.s]||H.traduccion[l.fa+'|'+(l.s||'')[0]];
+    if(tr&&f)add(i,tr.replace('{L}',f.h).replace('{V}',f.a),false);
+    if(!byMatch.has(l.k))byMatch.set(l.k,[]);byMatch.get(l.k).push(i);
+  });
+  for(const idx of byMatch.values()){
+    if(H.maxPorPartido&&idx.length>H.maxPorPartido)idx.slice(H.maxPorPartido).forEach(i=>{add(i,`${H.nombre} acepta hasta ${H.maxPorPartido} selecciones del mismo partido.`,true);issues.push(i)});
+    for(const pr of H.prohibidas){const fams=new Set(idx.map(i=>legs[i].fa));
+      if(pr.familias.every(fa=>fams.has(fa)))idx.filter(i=>pr.familias.includes(legs[i].fa)).forEach(i=>{add(i,`${H.nombre} no permite combinar esto en el mismo partido (${pr.texto}).`,true);issues.push(i)})}
+  }
+  return {notes,issues:[...new Set(issues)]};
+}
 
 /* ---------- colores de equipo (vienen de ESPN) ---------- */
 function hex(c){c=(c||'').replace('#','');return /^[0-9a-f]{6}$/i.test(c)?'#'+c.toLowerCase():null}
@@ -1096,7 +1159,7 @@ function toggleLeg(k,fa,s,L){
   const id=legKey(k,fa,s,L),i=SLIP.findIndex(x=>x.id===id);
   if(i>=0)SLIP.splice(i,1);
   else{const f=allFx().find(x=>keyOf(x)===k);if(!f)return;const m=f.m.find(x=>x[0]===fa&&x[1]===s&&String(x[2])===String(L));if(!m)return;
-    SLIP.push({id,k,fa,s,L,p:m[3],label:label(f,fa,s,L),match:f.h+' – '+f.a,t:f.t,odds:''})}
+    SLIP.push({id,k,fa,s,L,p:m[3],label:label(f,fa,s,L),match:f.h+' – '+f.a,t:f.t,lg:SPORT_LABEL(f),odds:''})}
   saveSlip();paintSlip();
   document.querySelectorAll('[data-add]').forEach(b=>{const [kk,a,b2,c]=JSON.parse(b.dataset.add);const on=SLIP.some(x=>x.id===legKey(kk,a,b2,c));b.setAttribute('aria-pressed',on);b.textContent=on?'✓':'+';b.title=on?'Quitar del combo':'Añadir a mi combo'});
 }
@@ -1126,6 +1189,7 @@ function slipCalc(){
 function paintSlip(){
   const fab=$('slipfab'),el=$('slip');
   const {legs,P,Po,steps,corr,corrPP,nSports}=slipCalc();
+  const hc=houseCheck(legs,UI.cb.book);
   fab.hidden=false;
   fab.innerHTML=legs.length?`<span class="ic">🧾</span><span>Mi combo · <b>${legs.length}</b></span><span class="pp">${pctP(P)}</span>`:`<span class="ic">🧾</span><span>Mi combo</span>`;
   paintComboSec(legs,P,corr,Po,steps);
@@ -1145,7 +1209,7 @@ function paintSlip(){
   }
   el.innerHTML=`<div class="slip-in">
     <div class="sh"><h2>Mi combo</h2><button type="button" class="dclose" data-slipclose>✕</button></div>
-    ${legs.length?`<ol class="legs">${legs.map((l,i)=>legHTML(l,i)).join('')}</ol>`
+    ${legs.length?slipToolsHTML(hc)+slipListHTML(legs,hc)
       :`<p class="hint">Pulsa <b>+</b> en las selecciones de cada partido para añadirlas, o usa «Armar combo automático».</p>`}
     ${builderHTML()}
     <div class="sugg">${legs.length?'<button type="button" class="btn3" data-clear>Vaciar</button>':''}</div>
@@ -1171,6 +1235,53 @@ function paintSlip(){
       <button type="button" class="btn2" data-addmanual>Añadir</button><p class="hint">Usa tu propia estimación. La app no puede comprobarla.</p></details>
   </div>`;
 }
+UI.slipSort='group';
+/* datos de liga, partido y hora de cada selección (también para combos guardados antes de este cambio) */
+function legMeta(legs){
+  const fxBy=new Map(allFx().map(f=>[keyOf(f),f]));
+  return legs.map((l,i)=>{const f=l.k&&fxBy.get(l.k);
+    return {l,i,lg:l.manual?'Selecciones manuales':(l.lg||SPORT_LABEL(f)||'Otras competiciones'),t:l.t||(f&&f.t)||'',match:l.match||(f?f.h+' – '+f.a:'Selección manual')}});
+}
+function groupLegs(legs){
+  /* ligas y partidos del más próximo al más lejano; dentro de cada partido, de mayor a menor probabilidad */
+  const lgs=new Map();
+  for(const m of legMeta(legs)){
+    if(!lgs.has(m.lg))lgs.set(m.lg,{name:m.lg,t:m.t||'9',matches:new Map()});
+    const g=lgs.get(m.lg);if(m.t&&m.t<g.t)g.t=m.t;
+    const mk=m.l.k||('manual'+m.i);
+    if(!g.matches.has(mk))g.matches.set(mk,{name:m.match,t:m.t||'9',items:[]});
+    g.matches.get(mk).items.push(m);
+  }
+  return [...lgs.values()].sort((a,b)=>a.t.localeCompare(b.t)).map(g=>({name:g.name,matches:[...g.matches.values()].sort((a,b)=>a.t.localeCompare(b.t)).map(mm=>({...mm,items:mm.items.sort((a,b)=>b.l.pe-a.l.pe)}))}));
+}
+function slipToolsHTML(hc){
+  const H=HOUSE_RULES[UI.cb.book];
+  return `<div class="sliptools">
+    <label class="f" for="slipsort">Ordenar<select id="slipsort"><option value="group"${UI.slipSort==='group'?' selected':''}>Por liga y partido</option><option value="safe"${UI.slipSort==='safe'?' selected':''}>Más seguras primero</option></select></label>
+    <label class="f" for="slipbook">Casa<select id="slipbook"><option value="any"${UI.cb.book==='any'?' selected':''}>Cualquier casa</option><option value="kalshi"${UI.cb.book==='kalshi'?' selected':''}>Kalshi</option><option value="betplay"${UI.cb.book==='betplay'?' selected':''}>BetPlay</option></select></label>
+    <button type="button" class="btn2" data-copylist>📋 Copiar lista</button></div>
+    ${H?`<details class="houseguide"><summary>Cómo combinar en ${H.nombre}</summary><ul>${H.guia.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></details>`:''}
+    ${hc.issues.length?`<div class="housewarn">⚠ ${hc.issues.length} ${hc.issues.length===1?'selección no se puede poner':'selecciones no se pueden poner'} así en ${H.nombre}. Están marcadas abajo; quítalas o usa «Sustituir».</div>`:''}`;
+}
+function slipListHTML(legs,hc){
+  UI._hc=hc;
+  if(UI.slipSort==='safe')return `<ol class="legs">${legs.map((l,i)=>[l,i]).sort((a,b)=>b[0].pe-a[0].pe).map(([l,i])=>legHTML(l,i)).join('')}</ol>`;
+  return groupLegs(legs).map(g=>`<section class="lgrp"><h4>${esc(g.name)}</h4>${g.matches.map(mm=>`<div class="mgrp"><div class="mgh"><b>${esc(mm.name)}</b>${mm.t&&mm.t!=='9'?`<small>${esc(dayName(dayKey(mm.t)).split(' · ')[0])} · ${esc(timeStr(mm.t))}</small>`:''}</div><ol class="legs">${mm.items.map(m=>legHTML(m.l,m.i)).join('')}</ol></div>`).join('')}</section>`).join('');
+}
+function copyListText(){
+  const {legs}=slipCalc(),hc=houseCheck(legs,UI.cb.book);
+  const out=[];
+  for(const g of groupLegs(legs)){
+    out.push(g.name);
+    for(const mm of g.matches){
+      out.push(mm.name);
+      for(const m of mm.items){const l=m.l,n=hc.notes.get(m.i);
+        out.push(`• ${l.sub?l.sub.name:l.label} (${pct(l.pe)})${n&&n.tr?` → ${n.tr}`:''}${n&&n.warn.length?` ⚠ ${n.warn[0]}`:''}`)}
+      out.push('');
+    }
+  }
+  return out.join('\n').trim()+'\n';
+}
 function legHTML(l,i){
   const editing=UI.subEdit===i;
   const head=`<span class="lp">${Math.round(l.pe*100)}%</span>`;
@@ -1188,7 +1299,9 @@ function legHTML(l,i){
       <label class="f" for="subprob">Probabilidad en Kalshi (%)<input type="text" inputmode="decimal" id="subprob" value="${l.sub?Math.round(l.sub.p*1000)/10:''}" placeholder="59"></label>
       <p class="hint" id="subprev">Escribe la probabilidad que muestra Kalshi para ese mercado.</p>
       <div class="subbtns"><button type="button" class="btn2" data-subapply="${i}">Aplicar</button>${l.sub?`<button type="button" class="btn3" data-subclear="${i}">Volver a la recomendación</button>`:''}<button type="button" class="btn3" data-subcancel>Cancelar</button></div></div>`:'';
-  return `<li class="${l.sub?'hassub':''} ${l.sub&&l.weak?'isweak':''}">${head}${body}${acts}${warn}${form}</li>`;
+  const hn=UI._hc&&UI._hc.notes.get(i);
+  const house=hn?`${hn.tr?`<div class="housetr">→ ${esc(hn.tr)}</div>`:''}${hn.warn.map(w=>`<div class="housebad">⚠ ${esc(w)}</div>`).join('')}`:'';
+  return `<li class="${l.sub?'hassub':''} ${l.sub&&l.weak?'isweak':''} ${hn&&hn.warn.length?'isweak':''}">${head}${body}${acts}${house}${warn}${form}</li>`;
 }
 function paintComboSec(legs,P,corr,Po,steps){
   const el=$('combosec');if(!el)return;
@@ -1233,7 +1346,7 @@ function builderHTML(){
     ${[...cb.sports].filter(sp=>CB_TYPES[sp]).map(sportBlock).join('')}
     <div class="cbrow"><label class="f" for="cbmin">Probabilidad mínima por selección<select id="cbmin">${[[0,'Sin mínimo'],[.5,'50 %'],[.6,'60 %'],[.7,'70 %'],[.8,'80 %'],[.9,'90 %']].map(([v,t])=>`<option value="${v}"${cb.minP===v?' selected':''}>${t}</option>`).join('')}</select></label>
       <label class="f" for="cbbook">Combinable en<select id="cbbook"><option value="any"${cb.book==='any'?' selected':''}>Cualquier casa</option><option value="kalshi"${cb.book==='kalshi'?' selected':''}>Solo combinables en Kalshi</option><option value="betplay"${cb.book==='betplay'?' selected':''}>Solo combinables en BetPlay</option></select></label>
-      <label class="f" for="cbper">Selecciones por partido<select id="cbper">${[[1,'1 (partidos distintos)'],[2,'Hasta 2'],[3,'Hasta 3']].map(([v,t])=>`<option value="${v}"${cb.per===v?' selected':''}>${t}</option>`).join('')}</select></label></div>
+      <label class="f" for="cbper">Selecciones por partido<select id="cbper">${[[1,'1 (partidos distintos)'],[2,'Hasta 2'],[3,'Hasta 3'],[4,'Hasta 4'],[5,'Hasta 5']].map(([v,t])=>`<option value="${v}"${cb.per===v?' selected':''}>${t}</option>`).join('')}</select></label></div>
     <button type="button" class="btn2 big" data-build>Armar combo de ${cb.n} líneas</button>
     <p class="hint ${cb.bad?'bad':''}" id="cbmsg">${esc(cb.msg||'Marca deportes, ligas y tipos de mercado. Elige los mercados de mayor probabilidad solo dentro de lo marcado y respeta el filtro de Día. Reemplaza el combo actual.')}</p>
   </div></details>`;
@@ -1257,7 +1370,7 @@ function buildCombo(){
     if(!defs.length){say(`Elige al menos un tipo de mercado de ${SPORT_NAME[sp]}.`,true);return}
     famBy[sp]=new Map();defs.forEach(d=>d.f.forEach(fa=>famBy[sp].set(fa,d)));
   }
-  const now=Date.now(),N=Math.max(2,Math.min(50,cb.n|0)),PER=Math.max(1,Math.min(3,cb.per|0));
+  const now=Date.now(),N=Math.max(2,Math.min(50,cb.n|0)),PER=Math.max(1,Math.min(5,cb.per|0));
   // solo partidos de los deportes y ligas marcados (nunca de otras ligas), sin empezar y del día elegido
   const fx=allFx().filter(f=>famBy[SRC_SPORT[f.src]]&&UI.lgs.has(f.src+'|'+f.lg)&&Date.parse(f.t)>now&&(UI.day==='all'||dayKey(f.t)===UI.day));
   // candidatos de cada partido, de mayor a menor probabilidad
@@ -1280,7 +1393,8 @@ function buildCombo(){
     for(const {q,x} of round){if(chosen.length>=N)break;q.used.add(famKey(x[0],x[1],x[2]));q.n++;chosen.push({f:q.f,x})}
   }
   if(!chosen.length){say('No hay mercados de los tipos elegidos en las ligas marcadas con esos filtros. Prueba a marcar más ligas o tipos, quitar el mínimo o cambiar el filtro de Día.',true);return}
-  SLIP=chosen.map(({f,x})=>({id:legKey(keyOf(f),x[0],x[1],x[2]),k:keyOf(f),fa:x[0],s:x[1],L:x[2],p:x[3],label:label(f,x[0],x[1],x[2]),match:f.h+' – '+f.a,t:f.t}));
+  SLIP=chosen.map(({f,x})=>({id:legKey(keyOf(f),x[0],x[1],x[2]),k:keyOf(f),fa:x[0],s:x[1],L:x[2],p:x[3],label:label(f,x[0],x[1],x[2]),match:f.h+' – '+f.a,t:f.t,lg:SPORT_LABEL(f)}));
+  UI.slipSort='group';
   const P=SLIP.reduce((a,l)=>a*l.p,1),nm=new Set(SLIP.map(l=>l.k)).size;
   const sps=new Set(SLIP.map(l=>SRC_SPORT[l.k.split('|')[0]]));
   cb.msg=(chosen.length<N?(PER===1?`Pediste ${N} líneas; con las ligas elegidas solo hay ${queues.length} partido${queues.length===1?'':'s'} con esos mercados. Se armaron ${chosen.length} (faltaron ${N-chosen.length}). Marca más ligas o permite más de 1 selección por partido. `
@@ -1303,6 +1417,11 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-clear]')){SLIP=[];saveSlip();paintSlip();if(UI.sel)renderDetail();return}
   if(e.target.closest('[data-suggest]')){UI.slipOpen=true;UI.cb.open=true;paintSlip();const b=$('builder');if(b)b.scrollIntoView({block:'start'});return}
   if(e.target.closest('[data-build]')){buildCombo();return}
+  const cp=e.target.closest('[data-copylist]');if(cp){const txt=copyListText();
+    const done=()=>{cp.textContent='✓ Lista copiada';setTimeout(()=>{cp.textContent='📋 Copiar lista'},2200)};
+    const fallback=()=>{let ta=$('copyfallback');if(!ta){ta=document.createElement('textarea');ta.id='copyfallback';ta.className='copyfb';ta.setAttribute('aria-label','Lista del combo');cp.closest('.sliptools').after(ta)}
+      ta.value=txt;ta.hidden=false;ta.focus();ta.select();cp.textContent='Selecciona y copia el texto';};
+    try{navigator.clipboard.writeText(txt).then(done,fallback)}catch(_){fallback()}return}
   const cbt=e.target.closest('[data-cbt]');if(cbt){cbt.checked?UI.cb.types.add(cbt.dataset.cbt):UI.cb.types.delete(cbt.dataset.cbt);return}
   const cbs=e.target.closest('[data-cbs]');if(cbs){cbs.checked?UI.cb.sports.add(cbs.dataset.cbs):UI.cb.sports.delete(cbs.dataset.cbs);paintSlip();return}
   const cbl=e.target.closest('[data-cblg]');if(cbl){cbl.checked?UI.lgs.add(cbl.dataset.cblg):UI.lgs.delete(cbl.dataset.cblg);syncLeagues();return}
@@ -1330,6 +1449,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='cbmin')UI.cb.minP=+e.target.value;
   if(e.target.id==='cbbook')UI.cb.book=e.target.value;
   if(e.target.id==='cbper')UI.cb.per=+e.target.value;
+  if(e.target.id==='slipsort'){UI.slipSort=e.target.value;paintSlip()}
+  if(e.target.id==='slipbook'){UI.cb.book=e.target.value;paintSlip()}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='cushion'){UI.cushion=+e.target.value;try{localStorage.setItem('pizarra-cushion',UI.cushion)}catch(_){}if(UI.sel)renderDetail();paintSlip()}
