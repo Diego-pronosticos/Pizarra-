@@ -2,7 +2,7 @@
    - La página y los datos: primero la red (para tener siempre lo último) y, sin conexión, la última copia guardada.
    - Iconos y tipografías: primero la copia guardada (no cambian).
    - Las consultas en directo a ESPN no pasan por aquí: si no hay red, simplemente no hay directo. */
-const VERSION = 'pizarra-v8';
+const VERSION = 'pizarra-v9';
 const SHELL = ['./', './index.html', './cuenta.js', './privacidad.html', './instalar.html', './icons/qr-instalar.png', './manifest.webmanifest', './icons/pz2-192.png', './icons/pz2-512.png', './icons/pz2-apple-180.png'];
 
 self.addEventListener('install', e => {

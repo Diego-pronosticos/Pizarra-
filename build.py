@@ -463,6 +463,10 @@ def settle(fam, side, line, r):
         d, name = side.split('|', 1)
         v = r.get('pp', {}).get(name)
         return None if v is None else (v > line if d == 'O' else v < line)
+    if fam in PSTATS:
+        d, name = side.split('|', 1)
+        v = r.get('pst', {}).get(name, {}).get(fam)
+        return None if v is None else (v > line if d == 'O' else v < line)
     if fam == 'sc':
         return any(n == line and t == (r['h'] if side == 'h' else r['a']) for n, t in r.get('scorers', []))
     stat = {'g': 'g', 'c': 'c', 'k': 'k', 's': 's', 'f': 'f', 't': 'g'}.get(base, base)
@@ -477,7 +481,7 @@ GROUP = {'res': 'Resultado', 'dc': 'Resultado', 'dnb': 'Resultado', 'ml': 'Ganad
          'g': 'Goles', 'gh': 'Goles', 'ga': 'Goles', 'btts': 'Goles', 'c': 'Córners', 'ch': 'Córners', 'ca': 'Córners',
          'k': 'Tarjetas', 'kh': 'Tarjetas', 'ka': 'Tarjetas', 's': 'Tiros a puerta', 'sh': 'Tiros a puerta', 'sa': 'Tiros a puerta',
          'f': 'Faltas', 'fh': 'Faltas', 'fa': 'Faltas', 'sc': 'Goleadores', 't': 'Puntos totales', 'th': 'Puntos por equipo', 'ta': 'Puntos por equipo',
-         'pp': 'Puntos por jugador'}
+         'pp': 'Puntos por jugador', 'pa': 'Asistencias por jugador', 'p3': 'Triples por jugador', 'pr': 'Rebotes por jugador'}
 
 
 def backtest(rows, kind, src, weeks=4):
@@ -542,13 +546,13 @@ def fetch_summary(path, eid):
 
 
 def player_logs(path, rows):
-    """Minutos y puntos de cada jugador en cada partido jugado (estadísticas del partido de ESPN)."""
+    """Minutos, puntos, asistencias, rebotes y triples de cada jugador en cada partido jugado (estadísticas del partido de ESPN)."""
     done = [r for r in rows if 'x' in r]
     with cf.ThreadPoolExecutor(8) as ex:
         sums = list(ex.map(lambda r: fetch_summary(path, r['id']), done))
     logs = []
     for r, sm in zip(done, sums):
-        pts = {}
+        pts, pst = {}, {}
         for tb in (sm.get('boxscore') or {}).get('players', []):
             tid = tb.get('team', {}).get('id')
             if tid not in (r['h'], r['a']) or not tb.get('statistics'):
@@ -557,6 +561,7 @@ def player_logs(path, rows):
             if 'minutes' not in keys or 'points' not in keys:
                 continue
             im, ip = keys.index('minutes'), keys.index('points')
+            ix = {fam: keys.index(k) for fam, k in PSTAT_KEYS.items() if k in keys}
             for a in st.get('athletes', []):
                 if a.get('didNotPlay') or not a.get('stats'):
                     continue
@@ -566,10 +571,16 @@ def player_logs(path, rows):
                     continue
                 if mn <= 0:
                     continue
+                ext = {}
+                for fam, i in ix.items():
+                    try:
+                        ext[fam] = float(str(a['stats'][i]).split('-')[0])   # triples: «3-7» -> 3 anotados
+                    except (ValueError, IndexError, TypeError):
+                        pass
                 name = a['athlete']['displayName']
-                logs.append((r['t'], tid, name, mn, pt, r['id']))
-                pts[name] = pt
-        r['pp'] = pts
+                logs.append((r['t'], tid, name, mn, pt, r['id'], ext))
+                pts[name] = pt; pst[name] = ext
+        r['pp'] = pts; r['pst'] = pst
     return logs
 
 
@@ -589,6 +600,12 @@ def fetch_injuries(path):
     return out
 
 
+# mercados de jugador que se cuentan (asistencias, triples, rebotes): clave de ESPN y cuánto les afecta el ritmo previsto del partido
+PSTAT_KEYS = {'pa': 'assists', 'p3': 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', 'pr': 'rebounds'}
+PSTATS = {'pa': 0.5, 'p3': 0.5, 'pr': 0.0}
+PS_VAR = float(os.environ.get('PS_VAR', '1.2'))   # el error real es algo mayor que la dispersión histórica
+PS_TOP = float(os.environ.get('PS_TOP', '0.8'))   # calibrado con el backtest
+PS_WIN = int(os.environ.get('PS_WIN', '3'))   # líneas alrededor de la proyección (las casas no ofrecen líneas muy alejadas)
 PP_SD_INFL = float(os.environ.get('PP_SD', '1.1'))
 PP_EPS = float(os.environ.get('PP_EPS', '0.0'))
 PP_MIX = float(os.environ.get('PP_MIX', '0.0'))
@@ -607,8 +624,8 @@ def player_markets(logs, ref, m, h, a, neutral, inj=None):
         if len(L) < 20:
             continue
         by_game = collections.defaultdict(float); byp = collections.defaultdict(list)
-        for t, _, name, mn, pt, gid in L:
-            by_game[gid] += pt; byp[name].append((t, mn, pt))
+        for t, _, name, mn, pt, gid, *ext in L:
+            by_game[gid] += pt; byp[name].append((t, mn, pt, ext[0] if ext else {}))
         team_avg = sum(by_game.values()) / len(by_game)
         factor = (proj_team / team_avg) ** 0.85 if team_avg > 0 else 1.0
         cands = []
@@ -619,7 +636,7 @@ def player_markets(logs, ref, m, h, a, neutral, inj=None):
             n = len(gl); mins = sum(g[1] for g in gl) / n; season = sum(g[2] for g in gl) / n
             last = gl[-10:]; last10 = sum(g[2] for g in last) / len(last)
             var = sum((g[2] - season) ** 2 for g in gl) / max(n - 1, 1)
-            cands.append((mins, name, season, last10, var, n))
+            cands.append((mins, name, season, last10, var, n, gl))
         cands.sort(reverse=True)
         chosen = []
         for c in cands:
@@ -629,7 +646,7 @@ def player_markets(logs, ref, m, h, a, neutral, inj=None):
             chosen.append((c, status))
             if len(chosen) == 5:
                 break
-        for (mins, name, season, last10, var, n), status in chosen:
+        for (mins, name, season, last10, var, n, gl), status in chosen:
             proj = (0.5 * season + 0.5 * last10) * factor
             prior = (0.3 * max(proj, 1) + 2.0) ** 2
             sd = PP_SD_INFL * math.sqrt((n * var + 6 * prior) / (n + 6))
@@ -645,7 +662,28 @@ def player_markets(logs, ref, m, h, a, neutral, inj=None):
                 if po > 0.85: po = 0.85 + (po - 0.85) * PP_TOP
                 elif po < 0.15: po = 0.15 - (0.15 - po) * PP_TOP
                 out.append(['pp', 'O|' + name, L_, po]); out.append(['pp', 'U|' + name, L_, 1 - po])
-            info.append([side, name, round(season, 1), round(last10, 1), round(mins, 1), round(proj, 1), status])
+            # asistencias, triples y rebotes: conteos (binomial negativa), mismos jugadores
+            more = {}
+            for fam, beta in PSTATS.items():
+                vals = [g[3][fam] for g in gl if fam in g[3]]
+                if len(vals) < 3:
+                    continue
+                nn = len(vals); sea = sum(vals) / nn; l10 = sum(vals[-10:]) / len(vals[-10:])
+                mu = (0.5 * sea + 0.5 * l10) * (factor ** beta if factor > 0 else 1)
+                if mu < 0.3:
+                    continue
+                v_ = sum((x - sea) ** 2 for x in vals) / max(nn - 1, 1)
+                v_ = PS_VAR * (nn * v_ + 6 * mu * 1.1) / (nn + 6)
+                inv_r = max(0.0, (v_ - mu) / (mu * mu))
+                k0 = round(mu)
+                for k in range(max(0, k0 - PS_WIN), k0 + PS_WIN + 1):
+                    L_ = k + 0.5
+                    po = 1 - nb_cdf(k, mu, inv_r)
+                    if po > 0.85: po = 0.85 + (po - 0.85) * PS_TOP
+                    elif po < 0.15: po = 0.15 - (0.15 - po) * PS_TOP
+                    out.append([fam, 'O|' + name, L_, po]); out.append([fam, 'U|' + name, L_, 1 - po])
+                more[fam] = [round(sea, 1), round(l10, 1), round(mu, 1)]
+            info.append([side, name, round(season, 1), round(last10, 1), round(mins, 1), round(proj, 1), status, more])
     return out, info, outs
 
 

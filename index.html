@@ -693,6 +693,7 @@ details.flist summary{font-size:.82rem}
       <dt>Marcan los dos equipos</dt><dd>Los dos equipos marcan al menos un gol.</dd>
       <dt>Hándicap</dt><dd>«Gana por más de 5,5» exige ganar por 6 o más. «+5,5» te vale si pierde por 5 o menos, o si gana.</dd>
       <dt>Córners, tarjetas, tiros, faltas</dt><dd>Las cuentas del partido entero (o de un equipo, si lleva su nombre). Las tarjetas cuentan amarillas y rojas como 1 cada una.</dd>
+      <dt>Asistencias, triples y rebotes por jugador</dt><dd>Baloncesto (NBA): «Jugador: más de 5,5 asistencias» exige 6 o más pases de canasta; «más de 2,5 triples», 3 o más canastas de tres anotadas; «más de 7,5 rebotes», 8 o más rebotes (ofensivos y defensivos). Si el jugador no juega, la selección se anula.</dd>
       <dt>Goleador</dt><dd>El jugador marca al menos un gol en cualquier momento del partido.</dd>
       <dt>Cuota justa</dt><dd>Es 1 ÷ probabilidad, en decimal como en BetPlay. Con un 80%, la cuota justa es 1.25. Es la del modelo, sin el margen de la casa: la casa suele pagar algo menos.</dd>
     </dl></details>
@@ -700,7 +701,7 @@ details.flist summary{font-size:.82rem}
   </section>
   <div class="filters" id="filters">
     <label class="f" for="day">Día<select id="day"></select></label>
-    <label class="f" for="cushion">Colchón de valor<select id="cushion"><option value="0.05">5 % (recomendado)</option><option value="0.1">10 % (más exigente)</option></select></label>
+    <label class="f" for="cushion">Colchón de valor<select id="cushion"><option value="0">0 % (sin colchón)</option><option value="0.01">1 %</option><option value="0.02">2 %</option><option value="0.03">3 %</option><option value="0.04">4 %</option><option value="0.05">5 % (recomendado)</option><option value="0.06">6 %</option><option value="0.07">7 %</option><option value="0.08">8 %</option><option value="0.09">9 %</option><option value="0.1">10 % (más exigente)</option></select></label>
     <label class="f" for="sort">Ordenar selecciones<select id="sort"><option value="safe">Más seguras primero</option><option value="value">Mejor cuota primero</option></select></label>
     <label class="f" for="q">Buscar equipo<input type="search" id="q" placeholder="Ej.: Barcelona"></label>
     <label class="f" for="fmtsel" title="Cuota justa = 1 ÷ probabilidad, según el modelo y sin el margen de la casa">Mostrar<select id="fmtsel"><option value="both">Ambos (% y cuota)</option><option value="pct">Porcentaje</option><option value="odd">Cuota</option></select></label>
@@ -745,23 +746,29 @@ const $=id=>document.getElementById(id);
 const TABS={futbol:['futbol'],americano:['nfl','ncaaf'],baloncesto:['nba','ncaab']};
 const GROUP={res:'Resultado',dc:'Resultado',dnb:'Resultado',ml:'Ganador',sp:'Hándicap',g:'Goles',gh:'Goles',ga:'Goles',btts:'Goles',
   c:'Córners',ch:'Córners',ca:'Córners',k:'Tarjetas',kh:'Tarjetas',ka:'Tarjetas',s:'Tiros a puerta',sh:'Tiros a puerta',sa:'Tiros a puerta',
-  f:'Faltas',fh:'Faltas',fa:'Faltas',sc:'Goleadores',t:'Puntos totales',th:'Puntos por equipo',ta:'Puntos por equipo',pp:'Puntos por jugador'};
+  f:'Faltas',fh:'Faltas',fa:'Faltas',sc:'Goleadores',t:'Puntos totales',th:'Puntos por equipo',ta:'Puntos por equipo',pp:'Puntos por jugador',
+  pa:'Asistencias por jugador',p3:'Triples por jugador',pr:'Rebotes por jugador'};
 const GCOL={'Resultado':'--g-res','Ganador':'--g-res','Goles':'--g-gol','Córners':'--g-cor','Tarjetas':'--g-tar','Tiros a puerta':'--g-tir','Faltas':'--g-fal',
-  'Goleadores':'--g-sc','Hándicap':'--g-hcp','Puntos totales':'--g-pts','Puntos por equipo':'--g-gol','Puntos por jugador':'--g-sc'};
+  'Goleadores':'--g-sc','Hándicap':'--g-hcp','Puntos totales':'--g-pts','Puntos por equipo':'--g-gol','Puntos por jugador':'--g-sc',
+  'Asistencias por jugador':'--g-cor','Triples por jugador':'--g-tar','Rebotes por jugador':'--g-fal'};
 const gc=g=>`var(${GCOL[g]||'--g-res'})`;
 const GROUPS={futbol:['Resultado','Goles','Córners','Tarjetas','Tiros a puerta','Faltas','Goleadores'],
-  americano:['Ganador','Hándicap','Puntos totales','Puntos por equipo'],baloncesto:['Ganador','Hándicap','Puntos totales','Puntos por equipo','Puntos por jugador']};
+  americano:['Ganador','Hándicap','Puntos totales','Puntos por equipo'],baloncesto:['Ganador','Hándicap','Puntos totales','Puntos por equipo','Puntos por jugador','Asistencias por jugador','Triples por jugador','Rebotes por jugador']};
 const UNIT={g:'goles',c:'córners',k:'tarjetas',s:'tiros a puerta',f:'faltas',t:'puntos'};
 const FAMNAME={res:'Resultado final',dc:'Doble oportunidad',dnb:'Empate no válido',g:'Goles totales',gh:'Goles local',ga:'Goles visitante',btts:'Ambos marcan',
   c:'Córners totales',ch:'Córners local',ca:'Córners visitante',k:'Tarjetas totales',kh:'Tarjetas local',ka:'Tarjetas visitante',
   s:'Tiros a puerta totales',sh:'Tiros a puerta local',sa:'Tiros a puerta visitante',f:'Faltas totales',fh:'Faltas local',fa:'Faltas visitante',sc:'Goleador (marca en cualquier momento)',
-  ml:'Ganador',sp:'Hándicap',t:'Puntos totales',th:'Puntos local',ta:'Puntos visitante',pp:'Puntos por jugador'};
-const FAMORDER=['res','dc','dnb','ml','sp','g','gh','ga','btts','t','th','ta','pp','c','ch','ca','k','kh','ka','s','sh','sa','f','fh','fa','sc'];
+  ml:'Ganador',sp:'Hándicap',t:'Puntos totales',th:'Puntos local',ta:'Puntos visitante',pp:'Puntos por jugador',pa:'Asistencias por jugador',p3:'Triples por jugador',pr:'Rebotes por jugador'};
+/* mercados de un jugador (lado = 'O|Nombre' o 'U|Nombre'): familia -> grupo y unidad */
+const PLAYER_FAMS=['pp','pa','p3','pr'];
+const isPl=fa=>PLAYER_FAMS.includes(fa);
+const PL_UNIT={pp:'puntos',pa:'asistencias',p3:'triples',pr:'rebotes'};
+const FAMORDER=['res','dc','dnb','ml','sp','g','gh','ga','btts','t','th','ta','pp','pa','p3','pr','c','ch','ca','k','kh','ka','s','sh','sa','f','fh','fa','sc'];
 /* ¿Se puede combinar este mercado en Kalshi y en BetPlay? [Kalshi, BetPlay]: 'y' sí · 'n' no · '?' sin confirmar.
    Orientativo: corrígelo aquí cuando lo compruebes en cada app. */
 const COMB={res:['y','y'],ml:['y','y'],dnb:['?','y'],dc:['?','y'],g:['?','y'],gh:['?','y'],ga:['?','y'],btts:['?','y'],
   c:['n','y'],ch:['n','y'],ca:['n','y'],k:['n','y'],kh:['n','y'],ka:['n','y'],f:['n','?'],fh:['n','?'],fa:['n','?'],
-  s:['n','?'],sh:['n','?'],sa:['n','?'],sc:['?','y'],sp:['y','y'],t:['y','y'],th:['?','y'],ta:['?','y'],pp:['y','y']};
+  s:['n','?'],sh:['n','?'],sa:['n','?'],sc:['?','y'],sp:['y','y'],t:['y','y'],th:['?','y'],ta:['?','y'],pp:['y','y'],pa:['y','y'],p3:['y','y'],pr:['y','y']};
 const CMARK={y:'✓',n:'✗','?':'?'};
 const combTxt=fa=>{const c=COMB[fa]||['?','?'];return `Kalshi ${CMARK[c[0]]} · BetPlay ${CMARK[c[1]]}`};
 const combOk=(fa,book)=>book==='any'||(COMB[fa]||['?','?'])[book==='kalshi'?0:1]==='y';
@@ -829,7 +836,7 @@ for(const [eq,tot] of [['gh','g'],['ga','g'],['ch','c'],['ca','c'],['kh','k'],['
   COHERENCIA.push([eq+':O','contiene',tot+':O','b<=a'],[tot+':U','contiene',eq+':U','b>=a'],[eq+':O','contradice',tot+':U','b<=a+0.5']);
 /* líneas del mismo mercado (y del mismo jugador): «Más de 2,5» contiene «Más de 1,5»; «Menos de 1,5» contiene «Menos de 2,5»;
    un «más de» y un «menos de» que se cruzan se contradicen (Más de 2,5 + Menos de 2,5 o de 3,0) */
-const LINEAS_ANIDADAS=['g','gh','ga','c','ch','ca','k','kh','ka','f','fh','fa','s','sh','sa','t','th','ta','pp'];
+const LINEAS_ANIDADAS=['g','gh','ga','c','ch','ca','k','kh','ka','f','fh','fa','s','sh','sa','t','th','ta','pp','pa','p3','pr'];
 const COH_RULES=COHERENCIA.map(([A,rel,B,cond])=>{const [fa,sa]=A.split(':'),[fb,sb]=B.split(':');
   let test=()=>true;if(cond){const m=String(cond).replace(/\s/g,'').match(/^([ab])(<=|>=|<|>|==)([ab]|-?[\d.]+)(?:\+([\d.]+))?$/);
     if(m)test=(a,b)=>{const v={a,b},x=v[m[1]],y=(m[3]==='a'||m[3]==='b'?v[m[3]]:+m[3])+(m[4]?+m[4]:0);
@@ -840,7 +847,7 @@ function cohRel(x,y){
   const [f1,s1,L1]=x,[f2,s2,L2]=y;
   if(f1===f2&&LINEAS_ANIDADAS.includes(f1)&&typeof L1==='number'&&typeof L2==='number'){
     let d1=s1,d2=s2;
-    if(f1==='pp'){const n1=s1.slice(s1.indexOf('|')+1),n2=s2.slice(s2.indexOf('|')+1);if(n1!==n2)return null;d1=s1[0];d2=s2[0]}
+    if(isPl(f1)){const n1=s1.slice(s1.indexOf('|')+1),n2=s2.slice(s2.indexOf('|')+1);if(n1!==n2)return null;d1=s1[0];d2=s2[0]}
     if(d1===d2){if(L1===L2)return null;const xs=d1==='O'?L1>L2:L1<L2;return {rel:'contiene',de:xs?x:y}}
     const [o,u]=d1==='O'?[L1,L2]:[L2,L1];return u<=o+.5?{rel:'contradice'}:null;
   }
@@ -919,6 +926,7 @@ function label(m,f,side,L){
     case 'sp':{const t=side==='H'?H:A;return L>=0?`${t} gana por más de ${fmt(L)}`:`${t} ${fmt(L).replace('-','+')} (pierde por menos de ${fmt(-L)} o gana)`}
     case 'sc':return `${L} marca (${side==='h'?H:A})`;
     case 'pp':{const i=side.indexOf('|'),d=side.slice(0,i),nm=side.slice(i+1);return `${nm}: ${d==='O'?'más':'menos'} de ${fmt(L)} puntos`}
+    case 'pa':case 'p3':case 'pr':{const i=side.indexOf('|'),d=side.slice(0,i),nm=side.slice(i+1);return `${nm}: ${d==='O'?'más':'menos'} de ${fmt(L)} ${PL_UNIT[f]}`}
   }
   const unit=UNIT[f[0]],dir=side==='O'?'Más de':'Menos de';
   if(f.length===1)return `${dir} ${ln} ${unit}`;
@@ -951,7 +959,7 @@ const thrTxt=v=>v<=0?'Sin mínimo':v+'%';
 let DATA=null,tab='futbol';
 const UI={fmt:'both',subUnit:'pct',lgs:new Set(),subEdit:null,cushion:.05,slipOpen:false,thr:.7,tier:'seg',day:'all',comp:'',sel:null,mgroup:'',q:'',groups:new Set(),shown:30,sort:'safe'};
 try{const fm=localStorage.getItem('pizarra-fmt');if(['both','pct','odd'].includes(fm))UI.fmt=fm}catch(e){}
-try{const t=+localStorage.getItem('pizarra-thr');if(t>=0&&t<=.95&&localStorage.getItem('pizarra-thr')!==null)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cu=+localStorage.getItem('pizarra-cushion');if(cu===.05||cu===.1)UI.cushion=cu}catch(e){}
+try{const t=+localStorage.getItem('pizarra-thr');if(t>=0&&t<=.95&&localStorage.getItem('pizarra-thr')!==null)UI.thr=t;const ti=localStorage.getItem('pizarra-tier');if(TIERS.some(x=>x.id===ti))UI.tier=ti;const cs=localStorage.getItem('pizarra-cushion'),cu=Math.round(+cs*100)/100;if(cs!==null&&cs!==''&&cu>=0&&cu<=.1)UI.cushion=cu}catch(e){}
 
 function fixtures(){
   const out=[];
@@ -969,7 +977,7 @@ function buildFilters(){
   $('day').innerHTML=`<option value="all">Próximos ${DATA.ahead} días</option>`+days.map(d=>`<option value="${d}">${esc(dayName(d))}</option>`).join('');
   if(UI.day!=='all'&&!days.includes(UI.day))UI.day='all';$('day').value=UI.day;
   $('chips').innerHTML=`<span class="l">Mercados</span>`+(GROUPS[tab]||[]).map(g=>`<button type="button" class="chip" style="--c:${gc(g)}" data-g="${esc(g)}" aria-pressed="${UI.groups.size===0||UI.groups.has(g)}">${esc(g)}</button>`).join('');
-  $('sort').value=UI.sort;$('cushion').value=String(UI.cushion);$('fmtsel').value=UI.fmt;
+  $('sort').value=UI.sort;$('cushion').value=String(Math.round(UI.cushion*100)/100);$('fmtsel').value=UI.fmt;
   buildTiers();
 }
 const groupOn=g=>UI.groups.size===0||UI.groups.has(g);
@@ -1161,20 +1169,21 @@ function formHTML(f,soc){
       return `<div class="hrow"><small>${esc(dt(d))}</small><span class="${home?'':'swap'}">${esc(home?f.h:f.a)} <b>${hs}-${as_}</b> ${esc(home?f.a:f.h)}</span><span class="hw">${wh?'Ganó '+esc(wh):'Empate'}</span></div>`}).join('')}</div>`
       :`<p class="fnone">No se han enfrentado en los últimos meses.</p>`}`;
 }
-function playerTable(f){
-  const k=keyOf(f),pl=f.pl||[],by=new Map();
-  for(const x of f.m){if(x[0]!=='pp')continue;const nm=x[1].slice(x[1].indexOf('|')+1);if(!by.has(nm))by.set(nm,new Map());const m=by.get(nm);if(!m.has(x[2]))m.set(x[2],{});m.get(x[2])[x[1][0]]=x[3]}
+function playerTable(f,fam='pp'){
+  const k=keyOf(f),pl=f.pl||[],by=new Map(),U=PL_UNIT[fam];
+  for(const x of f.m){if(x[0]!==fam)continue;const nm=x[1].slice(x[1].indexOf('|')+1);if(!by.has(nm))by.set(nm,new Map());const m=by.get(nm);if(!m.has(x[2]))m.set(x[2],{});m.get(x[2])[x[1][0]]=x[3]}
   if(!pl.length)return '<p class="hint">No hay datos de jugadores para este partido.</p>';
   const ST={'day-to-day':'En duda (día a día)',questionable:'En duda',doubtful:'Dudoso',probable:'Probable'};
-  const cell=(nm,d,L,p)=>{if(p==null)return '<td class="n o">—</td>';const sd=d+'|'+nm,lk=legKey(k,'pp',sd,L),on=SLIP.some(x=>x.id===lk);
-    return `<td class="n"><span class="ppc">${pct(p)}</span><button type="button" class="ppadd" data-add="${esc(JSON.stringify([k,'pp',sd,L]))}" aria-pressed="${on}" title="${on?'Quitar del combo':'Añadir a mi combo'}">${on?'✓':'+'}</button></td>`};
-  let h=`<p class="hint">Los 5 jugadores con más minutos de cada equipo. Proyección = media de la temporada y de los últimos 10 partidos, ajustada por el ritmo del partido y la defensa rival. Combinable: ${combTxt('pp')}.</p>`;
-  for(const [side,nm,season,last10,mins,proj,status] of pl){
+  const cell=(nm,d,L,p)=>{if(p==null)return '<td class="n o">—</td>';const sd=d+'|'+nm,lk=legKey(k,fam,sd,L),on=SLIP.some(x=>x.id===lk);
+    return `<td class="n"><span class="ppc">${pct(p)}</span><button type="button" class="ppadd" data-add="${esc(JSON.stringify([k,fam,sd,L]))}" aria-pressed="${on}" title="${on?'Quitar del combo':'Añadir a mi combo'}">${on?'✓':'+'}</button></td>`};
+  let h=`<p class="hint">Los 5 jugadores con más minutos de cada equipo. Proyección = media de la temporada y de los últimos 10 partidos, ajustada por el ritmo del partido${fam==='pr'?'':' y la defensa rival'}. Combinable: ${combTxt(fam)}.</p>`;
+  for(const [side,nm,season0,last100,mins,proj0,status,more] of pl){
+    const st=fam==='pp'?[season0,last100,proj0]:(more||{})[fam];if(!st)continue;const [season,last10,proj]=st;
     const lines=[...(by.get(nm)||new Map()).entries()].sort((a,b)=>a[0]-b[0]);
     const key=lines.filter(([L,v])=>v.O!=null&&v.O>=.75).pop();
     const warn=status?`<span class="ppwarn">⚠ ${esc(ST[String(status).toLowerCase()]||status)}</span>`:'';
     h+=`<div class="ppblock"><div class="pphead"><b>${esc(nm)}</b> <small>${esc(side==='h'?f.h:f.a)}</small> ${warn}
-      <p>Promedia <b>${fmt(season)}</b> puntos (últimos 10: ${fmt(last10)}) en ${fmt(mins)} min · proyección hoy <b>${fmt(proj)}</b>.${key?` Más de ${fmt(key[0])}: <b>${pct(key[1].O)}</b>.`:''}</p></div>
+      <p>Promedia <b>${fmt(season)}</b> ${U} (últimos 10: ${fmt(last10)}) en ${fmt(mins)} min · proyección hoy <b>${fmt(proj)}</b>.${key?` Más de ${fmt(key[0])}: <b>${pct(key[1].O)}</b>.`:''}</p></div>
       <div class="tscroll"><table class="mkt pp"><thead><tr><th>Línea</th><th class="n">Más de</th><th class="n">Menos de</th></tr></thead><tbody>
       ${lines.map(([L,v])=>`<tr><td>${fmt(L)}</td>${cell(nm,'O',L,v.O)}${cell(nm,'U',L,v.U)}</tr>`).join('')}</tbody></table></div></div>`;
   }
@@ -1183,7 +1192,7 @@ function playerTable(f){
   return h;
 }
 function marketTable(f){
-  if(UI.mgroup==='Puntos por jugador')return playerTable(f);
+  {const pf=PLAYER_FAMS.find(x=>GROUP[x]===UI.mgroup);if(pf)return playerTable(f,pf)}
   const [lo,hi]=range(),by=new Map();
   for(const x of f.m){if(GROUP[x[0]]!==UI.mgroup)continue;if(!by.has(x[0]))by.set(x[0],[]);by.get(x[0]).push(x)}
   let h='<table class="mkt"><tbody>';
@@ -1281,7 +1290,7 @@ function slipCalc(){
   const byMatch={};legs.forEach(l=>{if(!l.manual)byMatch[l.k]=(byMatch[l.k]||0)+1});
   const corr=Object.values(byMatch).some(n=>n>1);
   // puntos de un jugador + ganador, hándicap o puntos de su mismo partido: muy relacionados
-  const corrPP=legs.some(l=>l.fa==='pp'&&legs.some(o=>o!==l&&o.k===l.k&&['ml','sp','t','th','ta','pp'].includes(o.fa)));
+  const corrPP=legs.some(l=>isPl(l.fa)&&legs.some(o=>o!==l&&o.k===l.k&&(['ml','sp','t','th','ta'].includes(o.fa)||isPl(o.fa))));
   const nSports=new Set(legs.filter(l=>!l.manual&&l.k).map(l=>SRC_SPORT[l.k.split('|')[0]])).size;
   return {legs,P,Po,steps,corr,corrPP,nSports};
 }
@@ -1324,7 +1333,7 @@ function paintSlip(){
       <span class="sent">${esc(comboSentence(legs.length,P))}</span>
       ${corr?'<span class="warn2">Hay varias selecciones del mismo partido: están relacionadas y la probabilidad real puede ser algo distinta.</span>':''}
       ${nSports>1&&UI.cb.book==='kalshi'?'<span class="warn2">Este combo mezcla deportes. Kalshi puede no permitir combinar deportes distintos en un mismo ticket (BetPlay sí). Compruébalo en Kalshi antes de comprar.</span>':''}
-      ${corrPP?'<span class="warn2 strong">⚠ Combinas puntos de un jugador con el ganador, el hándicap o los puntos de su mismo partido. Están muy relacionados (si su equipo anota mucho, él suele anotar más), así que la probabilidad real del combo puede ser bastante distinta de la calculada.</span>':''}
+      ${corrPP?'<span class="warn2 strong">⚠ Combinas estadísticas de un jugador (puntos, asistencias, triples o rebotes) con el ganador, el hándicap, los puntos u otras estadísticas de jugadores de su mismo partido. Están muy relacionados (si su equipo anota mucho, él suele anotar más), así que la probabilidad real del combo puede ser bastante distinta de la calculada.</span>':''}
       <span class="note">Se multiplican las probabilidades de cada selección: ${legs.map(l=>Math.round(l.pe*100)+'%').join(' × ')}.${steps.length?' En las sustituidas se usa la probabilidad que escribiste (la de ${esc(houseName())}): es el precio del mercado, no una estimación del modelo.':''}</span></div>
     <div class="payrow"><label class="f" for="stake">Cuánto apuestas ($)<input type="text" inputmode="decimal" id="stake" value="${esc(SLIPIN.stake)}" placeholder="98,40"></label>
       <label class="f" for="pay">Pago máximo ($)<input type="text" inputmode="decimal" id="pay" value="${esc(SLIPIN.pay)}" placeholder="1.443"></label></div>
@@ -1433,7 +1442,8 @@ const CB_TYPES={
     {id:'k',n:'Tarjetas (más/menos)',f:['k','kh','ka']},{id:'f',n:'Faltas (más/menos)',f:['f','fh','fa']},{id:'s',n:'Tiros a puerta (más/menos)',f:['s','sh','sa']},
     {id:'sc',n:'Goleador (marca en cualquier momento)',f:['sc']}],
   americano:[{id:'ml',n:'Ganador',f:['ml']},{id:'sp',n:'Hándicap',f:['sp']},{id:'t',n:'Puntos totales',f:['t']},{id:'tt',n:'Puntos por equipo',f:['th','ta']}],
-  baloncesto:[{id:'ml',n:'Ganador',f:['ml']},{id:'sp',n:'Hándicap',f:['sp']},{id:'t',n:'Puntos totales',f:['t']},{id:'tt',n:'Puntos por equipo',f:['th','ta']},{id:'pp',n:'Puntos por jugador',f:['pp']}]};
+  baloncesto:[{id:'ml',n:'Ganador',f:['ml']},{id:'sp',n:'Hándicap',f:['sp']},{id:'t',n:'Puntos totales',f:['t']},{id:'tt',n:'Puntos por equipo',f:['th','ta']},{id:'pp',n:'Puntos por jugador',f:['pp']},
+    {id:'pa',n:'Asistencias por jugador',f:['pa']},{id:'p3',n:'Triples por jugador',f:['p3']},{id:'pr',n:'Rebotes por jugador',f:['pr']}]};
 UI.cb={n:10,sports:new Set(),types:new Set(),minP:0,book:'any',per:1,msg:'',bad:false,open:false};
 function sportLeagues(sp){
   /* ligas con partidos próximos de un deporte, en el mismo orden que la lista */
@@ -1456,7 +1466,7 @@ function builderHTML(){
     ${[...cb.sports].filter(sp=>CB_TYPES[sp]).map(sportBlock).join('')}
     <div class="cbrow"><label class="f" for="cbmin">Probabilidad mínima por selección<select id="cbmin">${[[0,'Sin mínimo'],[.5,'50 %'],[.6,'60 %'],[.7,'70 %'],[.8,'80 %'],[.9,'90 %']].map(([v,t])=>`<option value="${v}"${cb.minP===v?' selected':''}>${t}</option>`).join('')}</select></label>
       <label class="f" for="cbbook">Combinable en<select id="cbbook"><option value="any"${cb.book==='any'?' selected':''}>Cualquier casa</option><option value="kalshi"${cb.book==='kalshi'?' selected':''}>Solo combinables en Kalshi</option><option value="betplay"${cb.book==='betplay'?' selected':''}>Solo combinables en BetPlay</option></select></label>
-      <label class="f" for="cbper">Selecciones por partido<select id="cbper">${[[1,'1 (partidos distintos)'],[2,'Hasta 2'],[3,'Hasta 3'],[4,'Hasta 4'],[5,'Hasta 5']].map(([v,t])=>`<option value="${v}"${cb.per===v?' selected':''}>${t}</option>`).join('')}</select></label></div>
+      <label class="f" for="cbper">Selecciones por partido<select id="cbper">${[[1,'1 (partidos distintos)'],...[2,3,4,5,6,7,8,9,10].map(v=>[v,'Hasta '+v])].map(([v,t])=>`<option value="${v}"${cb.per===v?' selected':''}>${t}</option>`).join('')}</select></label></div>
     <button type="button" class="btn2 big" data-build>Armar combo de ${cb.n} líneas</button>
     <p class="hint ${cb.bad?'bad':''}" id="cbmsg">${esc(cb.msg||'Marca deportes, ligas y tipos de mercado. Elige los mercados de mayor probabilidad solo dentro de lo marcado y respeta el filtro de Día. Reemplaza el combo actual.')}</p>
   </div></details>`;
@@ -1480,7 +1490,7 @@ function buildCombo(){
     if(!defs.length){say(`Elige al menos un tipo de mercado de ${SPORT_NAME[sp]}.`,true);return}
     famBy[sp]=new Map();defs.forEach(d=>d.f.forEach(fa=>famBy[sp].set(fa,d)));
   }
-  const now=Date.now(),N=Math.max(2,Math.min(50,cb.n|0)),PER=Math.max(1,Math.min(5,cb.per|0));
+  const now=Date.now(),N=Math.max(2,Math.min(50,cb.n|0)),PER=Math.max(1,Math.min(10,cb.per|0));
   // solo partidos de los deportes y ligas marcados (nunca de otras ligas), sin empezar y del día elegido
   const fx=allFx().filter(f=>famBy[SRC_SPORT[f.src]]&&UI.lgs.has(f.src+'|'+f.lg)&&Date.parse(f.t)>now&&(UI.day==='all'||dayKey(f.t)===UI.day));
   // candidatos de cada partido, de mayor a menor probabilidad
@@ -1488,11 +1498,11 @@ function buildCombo(){
     const dudosos=new Set((f.pl||[]).filter(x=>x[6]).map(x=>x[1]));
     const c=f.m.filter(([fa,sd,L,p])=>{const d=famDef.get(fa);if(!d||p<cb.minP||!combOk(fa,cb.book))return false;
       if(d.max!=null&&typeof L==='number'&&L>d.max)return false;
-      if(fa==='pp'&&dudosos.has(sd.slice(sd.indexOf('|')+1)))return false;   // jugadores en duda: fuera del sugeridor
+      if(isPl(fa)&&dudosos.has(sd.slice(sd.indexOf('|')+1)))return false;   // jugadores en duda: fuera del sugeridor
       return true}).sort((a,b)=>b[3]-a[3]);
     return {f,c,used:new Set(),sel:[],n:0};
   }).filter(q=>q.c.length);
-  const famKey=(fa,sd,L)=>fa==='pp'?'pp|'+sd.slice(sd.indexOf('|')+1):fa==='sc'?'sc|'+L:fa;   // una línea por mercado (o por jugador) en cada partido
+  const famKey=(fa,sd,L)=>isPl(fa)?fa+'|'+sd.slice(sd.indexOf('|')+1):fa==='sc'?'sc|'+L:fa;   // una línea por mercado (o por jugador) en cada partido
   const chosen=[];
   // ronda a ronda: primero lo mejor de cada partido (partidos distintos), luego la siguiente opción de cada uno
   while(chosen.length<N){
@@ -1603,7 +1613,7 @@ function settleJS(fa,s,L,x){
     case 'ml':return (gh>ga)===(s==='H');
     case 'sp':return s==='H'?gh-ga>L:ga-gh>L;
     case 'sc':return x.sc?x.sc.some(([n,sd])=>n===L&&sd===s):null;
-    case 'pp':return null;   // los puntos de cada jugador no vienen en el marcador en directo
+    case 'pp':case 'pa':case 'p3':case 'pr':return null;   // las estadísticas de cada jugador no vienen en el marcador en directo
   }
   const st={g:'g',t:'g',c:'c',k:'k',s:'s',f:'f'}[fa[0]],v=x[st];if(!v)return null;
   const val=fa.length===1?v[0]+v[1]:(fa[1]==='h'?v[0]:v[1]);

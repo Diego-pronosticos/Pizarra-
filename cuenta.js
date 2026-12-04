@@ -243,7 +243,7 @@
     try {
       if (s.tier && TIERS.some(t => t.id === s.tier)) UI.tier = s.tier;
       if (s.thr >= .2 && s.thr <= .95) UI.thr = s.thr;
-      if (s.cushion === .05 || s.cushion === .1) UI.cushion = s.cushion;
+      if (typeof s.cushion === 'number' && s.cushion >= 0 && s.cushion <= .1) UI.cushion = Math.round(s.cushion * 100) / 100;
       if (s.theme === 'dark' || s.theme === 'light') { document.documentElement.dataset.theme = s.theme; try { localStorage.setItem('pizarra-theme', s.theme) } catch (_) { } if (typeof paintThemeBtn === 'function') paintThemeBtn() }
       if (DATA && tab !== 'tenis') { buildFilters(); render() }
     } finally { applying = false }
@@ -297,22 +297,27 @@
   const SRC_PATH = { futbol: ['soccer/all', 'limit=1000'], nfl: ['football/nfl', 'limit=1000'], ncaaf: ['football/college-football', 'groups=80&limit=1000'], nba: ['basketball/nba', 'limit=1000'], ncaab: ['basketball/mens-college-basketball', 'groups=50&limit=1000'] };
   /* puntos de un jugador: con las estadísticas del partido terminado (ESPN) */
   const boxCache = {};
-  async function settlePlayerPoints(matchKey, side, line) {
+  async function settlePlayerPoints(matchKey, side, line, fam = 'pp') {
     const [src, id] = matchKey.split('|');
     if (src !== 'nba') return undefined;
     if (!boxCache[id]) {
       try {
         const j = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${id}`).then(r => r.json());
-        const pts = {};
+        /* puntos, asistencias, triples anotados («3-7» -> 3) y rebotes de cada jugador */
+        const KEYS = { pp: 'points', pa: 'assists', p3: 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', pr: 'rebounds' };
+        const box = { pp: {}, pa: {}, p3: {}, pr: {} };
         for (const tb of (j.boxscore && j.boxscore.players) || []) {
-          const st = (tb.statistics || [])[0]; if (!st) continue; const ip = (st.keys || []).indexOf('points'); if (ip < 0) continue;
-          for (const a of st.athletes || []) { if (a.didNotPlay || !a.stats) continue; const v = parseFloat(a.stats[ip]); if (isFinite(v)) pts[a.athlete.displayName] = v }
+          const st = (tb.statistics || [])[0]; if (!st) continue;
+          for (const [f, k] of Object.entries(KEYS)) {
+            const ip = (st.keys || []).indexOf(k); if (ip < 0) continue;
+            for (const a of st.athletes || []) { if (a.didNotPlay || !a.stats) continue; const v = parseFloat(String(a.stats[ip]).split('-')[0]); if (isFinite(v)) box[f][a.athlete.displayName] = v }
+          }
         }
-        if (!Object.keys(pts).length) return undefined;
-        boxCache[id] = pts;
+        if (!Object.keys(box.pp).length) return undefined;
+        boxCache[id] = box;
       } catch (_) { return undefined }
     }
-    const i = side.indexOf('|'), d = side.slice(0, i), name = side.slice(i + 1), v = boxCache[id][name];
+    const i = side.indexOf('|'), d = side.slice(0, i), name = side.slice(i + 1), v = (boxCache[id][fam] || {})[name];
     if (v == null) return null;   // no jugó: anulado
     return d === 'O' ? v > line : v < line;
   }
@@ -335,7 +340,7 @@
       for (const x of pend) {
         const ev = res[x.match_key]; if (!ev) continue;
         const [fa, s, L] = x.market; let r = null;
-        if (fa === 'pp') { r = await settlePlayerPoints(x.match_key, s, L); if (r === undefined) continue }   // sin estadísticas todavía: se reintenta luego
+        if (['pp', 'pa', 'p3', 'pr'].includes(fa)) { r = await settlePlayerPoints(x.match_key, s, L, fa); if (r === undefined) continue }   // sin estadísticas todavía: se reintenta luego
         else { try { r = settleJS(fa, s, L, ev.x) } catch (_) { } }
         const outcome = r == null ? 'void' : r ? 'won' : 'lost';
         const { error } = await sb.from('saved_picks').update({ outcome }).eq('id', x.id);
@@ -351,7 +356,7 @@
     for (const x of ACC.picks) {
       if (x.outcome) continue;
       const lv = LIVE[x.match_key]; if (!lv || !lv.done) continue;
-      if (x.market[0] === 'pp') continue;   // los puntos de cada jugador se resuelven con las estadísticas del partido
+      if (['pp', 'pa', 'p3', 'pr'].includes(x.market[0])) continue;   // los puntos de cada jugador se resuelven con las estadísticas del partido
       const [fa, s, L] = x.market; let r = null; try { r = settleJS(fa, s, L, lv.x) } catch (_) { }
       const outcome = r == null ? 'void' : r ? 'won' : 'lost'; x.outcome = outcome;
       sb.from('saved_picks').update({ outcome }).eq('id', x.id).then(() => { });
