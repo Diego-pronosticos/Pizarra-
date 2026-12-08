@@ -4,3 +4,4 @@ data.json
 logos-*.webp
 __pycache__/
 version.json
+stats.json

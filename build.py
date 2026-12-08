@@ -4,7 +4,7 @@ con todos los mercados de cada partido de los próximos días, más una prueba h
 
 Uso:  python3 build.py            (escribe data.json junto a este archivo)
 """
-import json, os, math, datetime as dt, urllib.request, concurrent.futures as cf, collections, re, sys, time
+import json, os, math, datetime as dt, urllib.request, concurrent.futures as cf, collections, re, sys, time, gzip
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
@@ -754,9 +754,135 @@ def build_sprites(out):
         print(f'  escudos {tab}: {len(imgs)}/{len(urls)} · {os.path.getsize(os.path.join(HERE, name)) // 1024} KB', file=sys.stderr)
 
 
+# ---------------------------------------------------------------- «Mejores estadísticas»
+# Archivo aparte (stats.json, se descarga solo al abrir esa pestaña): últimos 10 partidos de cada equipo en todas las
+# competiciones, hasta 10 cruces directos (historial de varios años en hist/), base de cada liga y, en la NBA, los
+# últimos partidos de cada jugador. Un dato que falta va como null (no es un cero).
+STATS_SRC = ('futbol', 'nba', 'ncaab')
+STAT_IDX = {'g': 7, 'c': 8, 'k': 9, 's': 10, 'f': 11}
+
+
+def slim_row(r):
+    x = r['x']
+    v = lambda k: list(x[k]) if k in x else None
+    return [r['id'], r['t'].strftime('%Y-%m-%d'), r['lid'], r['h'], r['a'], r['hn'], r['an'], list(x['g']), v('c'), v('k'), v('s'), v('f')]
+
+
+def load_hist(key):
+    allm, lg, repo = {}, {}, set()
+    for fn, is_repo in ((os.path.join(HERE, 'hist', key + '.json.gz'), True), (os.path.join(CACHE, 'hist_' + key + '.json.gz'), False)):
+        if os.path.exists(fn):
+            try:
+                with gzip.open(fn, 'rt') as f:
+                    d = json.load(f)
+            except Exception:  # noqa
+                continue
+            for m in d['m']:
+                allm[m[0]] = m
+                if is_repo:
+                    repo.add(m[0])
+            lg.update(d.get('lg', {}))
+    return allm, lg, repo
+
+
+def hist_counts(vals):
+    if not vals:
+        return None
+    lo = int(min(vals)); c = [0] * (int(max(vals)) - lo + 1)
+    for v in vals:
+        c[int(v) - lo] += 1
+    return [lo, c]
+
+
+def build_stats(key, rows, fx, logs, now):
+    allm, lgn, repo = load_hist(key)
+    for r in rows:
+        if 'x' in r and not r.get('skip'):
+            allm[r['id']] = slim_row(r); lgn[r['lid']] = r['lg']
+    # los partidos nuevos se guardan en la caché para no perderlos cuando salen de la ventana de descarga
+    os.makedirs(CACHE, exist_ok=True)
+    with gzip.open(os.path.join(CACHE, 'hist_' + key + '.json.gz'), 'wt') as f:
+        json.dump({'m': [m for i, m in allm.items() if i not in repo], 'lg': lgn}, f, separators=(',', ':'))
+    byteam = collections.defaultdict(list)
+    for m in sorted(allm.values(), key=lambda m: m[1], reverse=True):
+        byteam[m[3]].append(m); byteam[m[4]].append(m)
+    byid = {r['id']: r for r in rows}
+    out_fx, need, lids = {}, set(), set()
+    today = now.strftime('%Y-%m-%d')
+    for f in fx:
+        r = byid.get(f['id'])
+        if not r:
+            continue
+        t0 = r['t'].strftime('%Y-%m-%d')
+        past = lambda tid: [m for m in byteam.get(tid, []) if m[1] <= min(t0, today)]
+        lh, la = past(r['h'])[:10], past(r['a'])[:10]
+        h2 = [m for m in past(r['h']) if r['a'] in (m[3], m[4])][:10]
+        for m in lh + la + h2:
+            need.add(m[0])
+        lids.add(r['lid'])
+        out_fx[f['id']] = {'h': r['h'], 'a': r['a'], 'f': [[m[0] for m in lh], [m[0] for m in la]], 'h2': [m[0] for m in h2]}
+    for i in need:
+        lids.add(allm[i][2])
+    # base de cada liga (último año): frecuencias de cada valor, para la «base» de cada línea
+    since = (now - dt.timedelta(days=400)).strftime('%Y-%m-%d')
+    bylg = collections.defaultdict(list)
+    for m in allm.values():
+        if m[1] >= since and m[2] in lids:
+            bylg[m[2]].append(m)
+    base = {}
+    for lid, ms in bylg.items():
+        if len(ms) < 30:
+            continue
+        b = {'n': len(ms)}
+        for st, ix in STAT_IDX.items():
+            v = [m[ix] for m in ms if m[ix] is not None]
+            if len(v) < 30:
+                continue
+            b[st] = [hist_counts([x[0] + x[1] for x in v]), hist_counts([x[0] for x in v]), hist_counts([x[1] for x in v])]
+        g = [m[7] for m in ms]
+        b['res'] = [sum(x[0] > x[1] for x in g), sum(x[0] == x[1] for x in g), sum(x[0] < x[1] for x in g)]
+        b['btts'] = sum(x[0] > 0 and x[1] > 0 for x in g)
+        base[lid] = b
+    pl = {}
+    if logs:
+        games = {r['id']: r for r in rows}
+        opps = collections.defaultdict(set)   # equipo -> rivales próximos
+        for f in fx:
+            r = byid.get(f['id'])
+            if r:
+                opps[r['h']].add(r['a']); opps[r['a']].add(r['h'])
+        bypl = collections.defaultdict(list)
+        for t, tid, name, mn, pt, gid, *ext in logs:
+            g = games.get(gid)
+            if not g:
+                continue
+            e = ext[0] if ext else {}
+            opp = g['a'] if tid == g['h'] else g['h']
+            bypl[name].append((t, [gid, t.strftime('%Y-%m-%d'), tid, opp, round(mn), pt, e.get('pa'), e.get('pr'), e.get('p3')]))
+        names = {p[1] for f in fx for p in f.get('pl', [])}
+        for name in names:
+            L = sorted(bypl.get(name, []), key=lambda x: x[0], reverse=True)
+            if not L:
+                continue
+            tid = L[0][1][2]
+            keep = [x[1] for x in L[:10]] + [x[1] for x in L[10:] if x[1][3] in opps.get(tid, ())]
+            pl[name] = keep
+    # resultados de las últimas 3 semanas: para marcar si acertaron las sugerencias guardadas antes de cada partido
+    since3 = (now - dt.timedelta(days=21)).strftime('%Y-%m-%d')
+    rec = {m[0]: m[7:12] for m in allm.values() if m[1] >= since3}
+    recp = collections.defaultdict(dict)
+    for t, tid, name, mn, pt, gid, *ext in (logs or []):
+        if t.strftime('%Y-%m-%d') >= since3:
+            e = ext[0] if ext else {}
+            recp[gid][name] = [pt, e.get('pa'), e.get('pr'), e.get('p3')]
+    return {'m': {i: allm[i][1:] for i in need}, 'lg': {l: lgn.get(l, '') for l in lids}, 'fx': out_fx, 'base': base, 'pl': pl,
+            'rec': rec, 'recp': recp}
+
+
 def main():
     out = {'generated': dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'), 'source': 'ESPN (site.api.espn.com)',
            'ahead': AHEAD, 'sports': {}}
+    stats = {'generated': out['generated'], 'sports': {}}
     now = dt.datetime.now(dt.timezone.utc)
     load_leagues()
     for key, src in SOURCES.items():
@@ -806,6 +932,10 @@ def main():
                        'fm': [form(r['h']), form(r['a'])], 'hh': h2h(r['h'], r['a']),
                        'p': {k: [round(v[0], 2), round(v[1], 2)] for k, v in proj.items()}, 'm': compact(mk_), **extra})
         print(f'  {len(fx)} con pronóstico, {skipped} sin datos suficientes. Backtest…', file=sys.stderr)
+        if key in STATS_SRC:
+            stats['sports'][key] = build_stats(key, rows, fx, logs, now)
+            st = stats['sports'][key]
+            print(f"  mejores estadísticas: {len(st['m'])} partidos de historial, {sum(1 for v in st['fx'].values() if v['h2'])} cruces con H2H", file=sys.stderr)
         bt = backtest(rows, src['kind'], src)
         out['sports'][key] = {'label': src['label'], 'group': src.get('sport', 'futbol'), 'fixtures': fx,
                               'skipped': skipped, 'trained': len(done), 'backtest': bt}
@@ -815,6 +945,9 @@ def main():
     with open(os.path.join(HERE, 'data.json'), 'w') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
     print('data.json', os.path.getsize(os.path.join(HERE, 'data.json')) // 1024, 'KB', file=sys.stderr)
+    with open(os.path.join(HERE, 'stats.json'), 'w') as f:
+        json.dump(stats, f, ensure_ascii=False, separators=(',', ':'))
+    print('stats.json', os.path.getsize(os.path.join(HERE, 'stats.json')) // 1024, 'KB', file=sys.stderr)
 
 
 if __name__ == '__main__':
