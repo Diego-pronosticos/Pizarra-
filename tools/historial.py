@@ -7,7 +7,7 @@ por deporte, una lista compacta en hist/<deporte>.json.gz:
 
 Los resultados pasados no cambian: basta con ejecutarlo una vez (python tools/historial.py) y subir hist/.
 build.py le añade cada día los partidos nuevos (en la caché de GitHub Actions).
-Uso: python tools/historial.py [futbol|nba|ncaab ...]
+Uso: python tools/historial.py [futbol|nba|ncaab|nfl|ncaaf ...]
 """
 import concurrent.futures as cf
 import datetime as dt
@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import build  # noqa: E402
 
-YEARS = {'futbol': 4, 'nba': 3, 'ncaab': 3}
+YEARS = {'futbol': 4, 'nba': 3, 'ncaab': 3, 'nfl': 4, 'ncaaf': 4}
 
 
 def fetch_day(src, day):

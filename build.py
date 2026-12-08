@@ -758,7 +758,7 @@ def build_sprites(out):
 # Archivo aparte (stats.json, se descarga solo al abrir esa pestaña): últimos 10 partidos de cada equipo en todas las
 # competiciones, hasta 10 cruces directos (historial de varios años en hist/), base de cada liga y, en la NBA, los
 # últimos partidos de cada jugador. Un dato que falta va como null (no es un cero).
-STATS_SRC = ('futbol', 'nba', 'ncaab')
+STATS_SRC = ('futbol', 'nfl', 'ncaaf', 'nba', 'ncaab')
 STAT_IDX = {'g': 7, 'c': 8, 'k': 9, 's': 10, 'f': 11}
 
 
@@ -842,6 +842,7 @@ def build_stats(key, rows, fx, logs, now):
         g = [m[7] for m in ms]
         b['res'] = [sum(x[0] > x[1] for x in g), sum(x[0] == x[1] for x in g), sum(x[0] < x[1] for x in g)]
         b['btts'] = sum(x[0] > 0 and x[1] > 0 for x in g)
+        b['mg'] = hist_counts([x[0] - x[1] for x in g])   # margen del local (para el hándicap)
         base[lid] = b
     pl = {}
     if logs:
